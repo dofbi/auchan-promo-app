@@ -155,3 +155,11 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
 .alt .bouton-discret { padding: 6px 12px; font-size: .85rem; }
 .produit .voir-alt { grid-column: 1 / 5; justify-self: start; background: none; border: 0; color: var(--vert); font-size: .85rem; padding: 4px 0; cursor: pointer; text-decoration: underline; }
 .produit .alt-liste { grid-column: 1 / 5; }
+
+/* Paniers famille et prix en 90 à 99 */
+.segments { display: flex; gap: 6px; margin: 0 0 12px; overflow-x: auto; }
+.segment { flex: 1 0 auto; border: 1px solid var(--ligne); background: var(--carte); color: inherit; border-radius: 999px; padding: 8px 12px; font-size: .85rem; cursor: pointer; }
+.segment[aria-pressed="true"] { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 600; }
+.besoin { font-weight: 600; font-size: .85rem; color: var(--doux); margin: 10px 4px 0; list-style: none; }
+.badge.psy { background: #fff3cd; color: #8a5a00; }
+.alerte { background: #fff3cd; color: #6b4600; border-radius: 12px; padding: 10px 12px; font-size: .85rem; margin: 0 0 12px; }

@@ -37,17 +37,22 @@
     </section>
 
     <section id="vue-panier" class="vue" data-vue="panier" hidden>
+      <div id="choix-panier" class="segments" role="group" aria-label="Quel panier"></div>
       <div class="carte total">
-        <p class="etiquette">Mon panier</p>
+        <p id="titre-panier" class="etiquette">Mon panier</p>
         <p id="total" class="montant">–</p>
         <p id="ecart" class="sous-titre"></p>
+        <p id="avec-promos" class="sous-titre baisse-txt" hidden></p>
       </div>
+      <p id="alerte-prix" class="alerte" hidden></p>
       <ul id="liste-panier" class="liste"></ul>
       <div class="actions">
         <button id="ajouter-panier" class="bouton">Ajouter un produit</button>
         <button id="panier-base" class="bouton-discret">Revenir au panier de base</button>
+        <button id="copier-famille" class="bouton" hidden>Copier dans mon panier</button>
       </div>
-      <p class="note">Le total, c'est le prix du jour de chaque produit multiplié par sa quantité. Le panier de base contient 9 produits courants, 1 de chaque ; changez les quantités, ajoutez vos produits, ou remplacez-en un par un produit du même type moins cher.</p>
+      <p id="note-panier" class="note">Le total, c'est le prix du jour de chaque produit multiplié par sa quantité. Le panier de base contient 9 produits courants, 1 de chaque ; changez les quantités, ajoutez vos produits, ou remplacez-en un par un produit du même type moins cher.</p>
+      <p id="note-famille" class="note" hidden>Les besoins d'un mois pour un foyer sénégalais, en quantités estimées. Pour chaque besoin, on garde tout le mois le produit le moins cher sur son prix normal, pas sur une promo qui peut finir dans la semaine. Chaque samedi, on signale à côté le produit du même besoin qui revient moins cher grâce à une promo. « Copier dans mon panier » prend le moins cher de la semaine ; vous pouvez ensuite changer les quantités.</p>
     </section>
 
     <section id="vue-chercher" class="vue" data-vue="chercher" hidden>

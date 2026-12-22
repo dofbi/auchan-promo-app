@@ -2,7 +2,7 @@
  "date": "2026-12-22",
  "precedent": "2026-12-15",
  "source": "exemple",
- "nb": 15,
+ "nb": 16,
  "nb_promos": 3,
  "image": "https://s3.auchan.sn/auchan-prod-public/products/",
  "rayons": [
@@ -161,11 +161,111 @@
    "sr": 3,
    "u": "Lt",
    "q": 0.1
+  },
+  {
+   "s": "javel-elit-2l-exemple",
+   "n": "Eau de Javel Elit 2 L (exemple)",
+   "p": 1550,
+   "r": 0,
+   "u": "L",
+   "q": 2
   }
  ],
  "sous": [
   "Pâtes",
   "Huiles",
   "Dentifrices"
+ ],
+ "familles": [
+  {
+   "id": "petite",
+   "nom": "Petite famille",
+   "personnes": "4 à 5 personnes",
+   "choisi": "2026-12-22",
+   "lignes": [
+    {
+     "b": "Riz brisé",
+     "q": 25,
+     "s": "riz-brise-royal-umbrella-25kg-10007287",
+     "n": 1
+    },
+    {
+     "b": "Huile",
+     "q": 5,
+     "s": "huile-vegetale-dinor-5l-exemple",
+     "n": 1
+    },
+    {
+     "b": "Sucre",
+     "q": 4,
+     "s": "sucre-morceaux-az-challenge-1kg-10032522",
+     "n": 4
+    },
+    {
+     "b": "Concentré de tomate",
+     "q": 1.6,
+     "s": "dieg-bou-diar-double-concentre-de-tomates-pot-400-g-10023684",
+     "n": 4
+    },
+    {
+     "b": "Pâtes",
+     "q": 2,
+     "s": "coquillettes-maman-1kg-exemple",
+     "n": 2
+    },
+    {
+     "b": "Thé vert",
+     "q": 0.4
+    },
+    {
+     "b": "Eau de Javel",
+     "q": 2,
+     "s": "javel-elit-2l-exemple",
+     "n": 1,
+     "ps": "javel-exemple-1l",
+     "pq": 2
+    },
+    {
+     "b": "Dentifrice",
+     "q": 0.3,
+     "s": "dentifrice-signal-75ml-exemple",
+     "n": 4
+    }
+   ]
+  },
+  {
+   "id": "grande",
+   "nom": "Grande famille",
+   "personnes": "10 à 12 personnes",
+   "choisi": "2026-12-22",
+   "lignes": [
+    {
+     "b": "Riz brisé",
+     "q": 75,
+     "s": "riz-brise-royal-umbrella-25kg-10007287",
+     "n": 3
+    },
+    {
+     "b": "Huile",
+     "q": 10,
+     "s": "huile-vegetale-dinor-5l-exemple",
+     "n": 2
+    },
+    {
+     "b": "Sucre",
+     "q": 10,
+     "s": "sucre-morceaux-az-challenge-1kg-10032522",
+     "n": 10
+    },
+    {
+     "b": "Eau de Javel",
+     "q": 5,
+     "s": "javel-elit-2l-exemple",
+     "n": 3,
+     "ps": "javel-exemple-1l",
+     "pq": 5
+    }
+   ]
+  }
  ]
 }

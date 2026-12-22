@@ -7,6 +7,7 @@ const PAR_PAGE = 40;
 const CLE_FAVORIS = "favoris";
 const CLE_ANCIENS = "produits-suivis"; // version 1 : liste d'adresses
 const CLE_PANIER = "panier";
+const CLE_CHOIX = "choix-panier"; // mien, petite ou grande
 const IMAGES = "https://s3.auchan.sn/";
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +17,7 @@ const etat = {
   parSlug: new Map(),
   favoris: new Set(),
   panier: null, // null = panier de base
+  choixPanier: "mien",
   vue: "promos",
   promos: { rayon: -1, n: PAR_PAGE },
   chercher: { rayon: -1, n: PAR_PAGE, texte: "", tranche: 0 },
@@ -57,6 +59,14 @@ function remise(p) {
 }
 
 // Quantité en kg ou en litres, quand le site la donne.
+// Prix « psychologique » : finit par 90 à 99 (990 F se lit « 900 et quelques », c'est presque 1 000 F).
+function prixPsy(n) {
+  return n >= 100 && n % 100 >= 90;
+}
+function arrondiHaut(n) {
+  return Math.ceil(n / 100) * 100;
+}
+
 function mesure(p) {
   const u = String(p.u || "").toLowerCase();
   const q = Number(p.q);
@@ -208,6 +218,11 @@ function chargerPreferences() {
   }
 }
 
+function lireChoixPanier() {
+  const c = lireStockage(CLE_CHOIX);
+  if (typeof c === "string" && /^[a-z]{1,20}$/.test(c)) etat.choixPanier = c;
+}
+
 function lignesPanier() {
   if (etat.panier) return Object.entries(etat.panier);
   return (etat.cat.panier || []).map((s) => [s, 1]);
@@ -236,8 +251,13 @@ function badge(texte, classe) {
   return b;
 }
 
-function badges(conteneur, p) {
+function badges(conteneur, p, alerte) {
   conteneur.replaceChildren();
+  if (alerte && prixPsy(p.p)) {
+    const b = badge(`≈ ${fcfa(arrondiHaut(p.p))}`, "psy");
+    b.title = `${fcfa(p.p)}, c'est presque ${fcfa(arrondiHaut(p.p))}`;
+    conteneur.append(b);
+  }
   const r = remise(p);
   if (r > 0) conteneur.append(badge(`-${r} %`, "promo"));
   if (p.b) conteneur.append(badge("Plus bas prix", "bas"));
@@ -294,7 +314,7 @@ function ligneProduit(p, options = {}) {
   if (!poserImage(img, p, 112)) img.classList.add("sans");
   li.querySelector(".nom").textContent = p.n;
   li.querySelector(".unite").textContent = prixUnitaire(p);
-  badges(li.querySelector(".badges"), p);
+  badges(li.querySelector(".badges"), p, options.alerte);
   li.querySelector(".actuel").textContent = fcfa(p.p);
   li.querySelector(".barre").textContent = p.pn > p.p ? fcfa(p.pn) : "";
   li.querySelector(".ouvrir").addEventListener("click", () => ouvrirFiche(p.s));
@@ -313,6 +333,15 @@ function ligneProduit(p, options = {}) {
       m.append(courbe(pts, { l: 200, h: 28, mini: true }));
       li.append(m);
     }
+  }
+  if (options.paquets) {
+    const q = document.createElement("div");
+    q.className = "quantite";
+    const tot = document.createElement("span");
+    tot.className = "ligne-total";
+    tot.textContent = `${options.paquets} × ${fcfa(p.p)} = ${fcfa(options.paquets * p.p)}`;
+    q.append(tot);
+    li.append(q);
   }
   if (options.quantite) {
     const q = document.createElement("div");
@@ -392,16 +421,56 @@ function vueFavoris() {
   $("liste-favoris").replaceChildren(...favs.map((p) => ligneProduit(p, { mini: true })));
 }
 
+function familles() {
+  return Array.isArray(etat.cat.familles) ? etat.cat.familles.filter((f) => f && typeof f.id === "string" && Array.isArray(f.lignes)) : [];
+}
+
+function alertePrix(produits) {
+  const psy = produits.filter((p) => prixPsy(p.p));
+  const a = $("alerte-prix");
+  a.hidden = psy.length === 0;
+  if (!psy.length) return;
+  const ex = psy.reduce((m, p) => (p.p > m.p ? p : m));
+  a.textContent = `${psy.length === 1 ? "1 prix finit" : `${psy.length} prix finissent`} par 90 à 99 : ${fcfa(ex.p)} se lit « ${fcfa(Math.floor(ex.p / 100) * 100).replace(/ F$/, "")} et quelques », mais c'est presque ${fcfa(arrondiHaut(ex.p))}. Le badge ≈ donne le prix arrondi.`;
+}
+
+function segments() {
+  const choix = [["mien", "Mon panier"], ...familles().map((f) => [f.id, f.nom])];
+  if (!choix.some(([id]) => id === etat.choixPanier)) etat.choixPanier = "mien";
+  const c = $("choix-panier");
+  c.hidden = choix.length < 2;
+  c.replaceChildren(...choix.map(([id, nom]) => {
+    const b = document.createElement("button");
+    b.className = "segment";
+    b.textContent = nom;
+    b.setAttribute("aria-pressed", String(id === etat.choixPanier));
+    b.addEventListener("click", () => { etat.choixPanier = id; ecrireStockage(CLE_CHOIX, id); dessiner(); });
+    return b;
+  }));
+}
+
 function vuePanier() {
+  segments();
+  const f = familles().find((x) => x.id === etat.choixPanier);
+  const mien = !f;
+  $("ajouter-panier").hidden = !mien;
+  $("note-panier").hidden = !mien;
+  $("copier-famille").hidden = mien;
+  $("note-famille").hidden = mien;
+  $("avec-promos").hidden = true;
+  if (f) return vueFamille(f);
+
   let total = 0, ecart = 0;
-  const lignes = [];
+  const lignes = [], vus = [];
   for (const [s, q] of lignesPanier()) {
     const p = etat.parSlug.get(s);
     if (!p) continue;
     total += q * p.p;
     if (p.v) ecart += q * p.v;
-    lignes.push(ligneProduit(p, { quantite: q }));
+    vus.push(p);
+    lignes.push(ligneProduit(p, { quantite: q, alerte: true }));
   }
+  $("titre-panier").textContent = "Mon panier";
   $("total").textContent = fcfa(total);
   const e = $("ecart");
   e.className = "sous-titre";
@@ -414,8 +483,102 @@ function vuePanier() {
   } else {
     e.textContent = `${lignes.length} produits, prix du ${dateLisible(etat.cat.date)}`;
   }
+  alertePrix(vus);
   $("liste-panier").replaceChildren(...lignes);
   $("panier-base").hidden = !etat.panier;
+}
+
+// Lignes d'un panier famille : le choix du mois, et le moins cher de la semaine.
+function lignesFamille(f) {
+  return f.lignes.map((l) => {
+    const p = slugValide(l.s) ? etat.parSlug.get(l.s) : null;
+    const n = Number.isInteger(l.n) && l.n > 0 && l.n < 100 ? l.n : 0;
+    const promo = slugValide(l.ps) ? etat.parSlug.get(l.ps) : null;
+    const pq = Number.isInteger(l.pq) && l.pq > 0 && l.pq < 100 ? l.pq : 0;
+    const ok = p && n;
+    const promoOk = ok && promo && pq && pq * promo.p < n * p.p;
+    return { besoin: String(l.b || ""), qte: Number(l.q) || 0, p: ok ? p : null, n, promo: promoOk ? promo : null, pq };
+  });
+}
+
+function quantiteLisible(q, besoin) {
+  const liquide = /huile|vinaigre|javel/i.test(besoin);
+  if (q < 1) return `${Math.round(q * 1000)} ${liquide ? "ml" : "g"}`;
+  return `${String(q).replace(".", ",")} ${liquide ? "L" : "kg"}`;
+}
+
+function vueFamille(f) {
+  const lignes = lignesFamille(f);
+  let total = 0, semaine = 0;
+  const items = [], vus = [];
+  for (const l of lignes) {
+    const tete = document.createElement("li");
+    tete.className = "besoin";
+    tete.textContent = `${l.besoin} · ${quantiteLisible(l.qte, l.besoin)} pour le mois`;
+    items.push(tete);
+    if (!l.p) {
+      const vide = document.createElement("li");
+      vide.className = "note";
+      vide.textContent = "Pas trouvé chez Auchan cette semaine.";
+      items.push(vide);
+      continue;
+    }
+    total += l.n * l.p.p;
+    semaine += l.promo ? l.pq * l.promo.p : l.n * l.p.p;
+    vus.push(l.p);
+    const li = ligneProduit(l.p, { paquets: l.n, alerte: true });
+    if (l.promo) {
+      const ul = document.createElement("ul");
+      ul.className = "alt-liste";
+      const alt = document.createElement("li");
+      alt.className = "alt";
+      const btn = document.createElement("button");
+      btn.className = "ouvrir";
+      const t = document.createElement("span");
+      t.className = "nom";
+      t.textContent = `En promo cette semaine : ${l.promo.n}`;
+      const d = document.createElement("span");
+      d.className = "alt-prix";
+      d.textContent = `${l.pq} × ${fcfa(l.promo.p)} = ${fcfa(l.pq * l.promo.p)}, soit ${fcfa(l.n * l.p.p - l.pq * l.promo.p)} de moins${l.promo.f ? ` jusqu'au ${dateLisible(l.promo.f)}` : ""}`;
+      btn.append(t, d);
+      btn.addEventListener("click", () => ouvrirFiche(l.promo.s));
+      alt.append(btn);
+      ul.append(alt);
+      li.append(ul);
+    }
+    items.push(li);
+  }
+  $("titre-panier").textContent = `${f.nom}${f.personnes ? ` · ${f.personnes}` : ""}`;
+  $("total").textContent = fcfa(total);
+  const e = $("ecart");
+  e.className = "sous-titre";
+  e.textContent = `Pour un mois · produits choisis le ${dateLisible(f.choisi || etat.cat.date)}, prix du ${dateLisible(etat.cat.date)}`;
+  const ap = $("avec-promos");
+  if (semaine < total) {
+    ap.textContent = `${fcfa(semaine)} avec les promos de la semaine, soit ${fcfa(total - semaine)} de moins`;
+    ap.hidden = false;
+  }
+  alertePrix(vus);
+  $("liste-panier").replaceChildren(...items);
+  $("panier-base").hidden = true;
+}
+
+function copierFamille() {
+  const f = familles().find((x) => x.id === etat.choixPanier);
+  if (!f) return;
+  if (etat.panier && Object.keys(etat.panier).length && !window.confirm(`Remplacer les produits de votre panier par ceux du panier « ${f.nom} » ?`)) return;
+  const p = {};
+  for (const l of lignesFamille(f)) {
+    if (!l.p) continue;
+    const [s, n] = l.promo ? [l.promo.s, l.pq] : [l.p.s, l.n];
+    p[s] = (p[s] || 0) + n;
+  }
+  etat.panier = p;
+  ecrireStockage(CLE_PANIER, p);
+  etat.choixPanier = "mien";
+  ecrireStockage(CLE_CHOIX, "mien");
+  dessiner();
+  window.scrollTo(0, 0);
 }
 
 // Tranches de prix : [libellé, prix minimum exclu, prix maximum inclus].
@@ -555,6 +718,7 @@ function preparer(cat) {
 
 async function demarrer() {
   chargerPreferences();
+  lireChoixPanier();
   choisirVue();
   let cat = null;
   try { cat = await lireJSON("catalogue.json"); } catch { /* pas encore publié, ou hors ligne sans copie */ }
@@ -593,6 +757,7 @@ $("panier-base").addEventListener("click", () => {
   try { localStorage.removeItem(CLE_PANIER); } catch { /* rien */ }
   dessiner();
 });
+$("copier-famille").addEventListener("click", copierFamille);
 let attente;
 $("recherche").addEventListener("input", (e) => {
   clearTimeout(attente);

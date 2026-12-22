@@ -9,6 +9,10 @@ En ligne : https://bonplan-auchan.netlify.app
 - **Panier** : le panier de base (9 produits courants, 1 de chaque) ou le vôtre ; quantités modifiables,
   total et écart avec le relevé précédent. Pour chaque produit, les produits du même type moins chers
   (au kilo ou au litre quand on le connaît), avec un bouton Remplacer.
+- **Paniers famille** : petite famille (4 à 5 personnes) et grande famille (10 à 12), les besoins d'un mois
+  d'un foyer sénégalais ; produits choisis une fois par mois sur le prix normal, promos de la semaine signalées
+  à côté, copie possible dans « Mon panier ».
+- **Prix en 90 à 99** : dans les paniers, un badge ≈ donne le prix arrondi au-dessus (1 790 F ≈ 1 800 F).
 - **Favoris** : les produits suivis (☆), avec une petite courbe de prix.
 - **Chercher** : tout le catalogue (plus de 3 000 produits), recherche sans accents, filtre par rayon
   et par tranche de prix (500 F ou moins, 500 à 1 000 F, 1 000 à 2 000 F, 2 000 à 5 000 F, plus de 5 000 F),
