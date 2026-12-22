@@ -45,3 +45,9 @@ puis ouvrir http://localhost:8000.
 - `sw.js` : hors connexion (changer `VERSION` à chaque modification de l'application)
 - `manifest.webmanifest`, `icons/` : installation sur Android
 - `_headers` : `catalogue.json`, `historique.json` et `sw.js` jamais gardés en cache par Netlify
+
+## Aperçu de partage
+
+`partage.png` (1200 × 630) est l'image qui s'affiche quand on partage le lien sur WhatsApp, Facebook ou X.
+Le relevé la refait chaque samedi avec les chiffres de la semaine (nombre de promos, 3 plus grosses remises,
+panier famille du mois) ; celle du dépôt n'est qu'une image de secours sans chiffres.

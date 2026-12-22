@@ -2,7 +2,7 @@
 // - fichiers de l'application : cache d'abord ;
 // - catalogue.json et historique.json : réseau d'abord, puis la dernière copie enregistrée ;
 // - photos réduites des produits : gardées sur le téléphone, téléchargées une seule fois.
-const VERSION = "v6";
+const VERSION = "v7";
 const COQUILLE = `coquille-${VERSION}`;
 const DONNEES = "donnees";
 const IMAGES = "images";

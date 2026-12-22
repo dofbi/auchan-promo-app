@@ -42,6 +42,7 @@ button { font: inherit; color: inherit; }
   background: #0b7a3b; color: #fff;
 }
 .entete h1 { margin: 0; font-size: 1.2rem; }
+.entete .sn { color: #e53935; background: #fff; border-radius: 5px; padding: 0 4px; margin-left: 2px; }
 .entete .sous-titre { color: #d8eee0; margin: 2px 0 0; }
 .sous-titre { margin: 0; font-size: .85rem; color: var(--doux); }
 main { max-width: 640px; margin: 0 auto; padding: 12px; }
@@ -162,4 +163,4 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
 .segment[aria-pressed="true"] { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 600; }
 .besoin { font-weight: 600; font-size: .85rem; color: var(--doux); margin: 10px 4px 0; list-style: none; }
 .badge.psy { background: #fff3cd; color: #8a5a00; }
-.alerte { background: #fff3cd; color: #6b4600; border-radius: 12px; padding: 10px 12px; font-size: .85rem; margin: 0 0 12px; }
+.alerte { background: #fff3cd; color: #6b4600; border-radius: 12px; padding: 10px 12px; font-size: .85rem; margin: 12px 0; }

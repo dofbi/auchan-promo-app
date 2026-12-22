@@ -3,9 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Bon plan Auchan</title>
+  <title>Bon plan Auchan.sn : les promos et le bon prix chez Auchan Sénégal</title>
   <meta name="description" content="Les promos, le prix de vos produits favoris et de votre panier chez Auchan Sénégal, chaque semaine, même sans connexion.">
   <meta name="theme-color" content="#0b7a3b">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Bon plan Auchan.sn">
+  <meta property="og:title" content="Les promos d'Auchan.sn cette semaine">
+  <meta property="og:description" content="Payez le bon prix : les plus grosses remises, le panier du mois d'une famille et le même type de produit moins cher. Gratuit, même sans connexion.">
+  <meta property="og:url" content="https://bonplan-auchan.netlify.app/">
+  <meta property="og:image" content="https://bonplan-auchan.netlify.app/partage.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Les promos de la semaine chez Auchan.sn">
+  <meta property="og:locale" content="fr_FR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Les promos d'Auchan.sn cette semaine">
+  <meta name="twitter:image" content="https://bonplan-auchan.netlify.app/partage.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -14,7 +27,7 @@
 <body>
   <header class="entete">
     <div>
-      <h1 id="titre">Bon plan Auchan</h1>
+      <h1 id="titre">Bon plan Auchan<span class="sn">.sn</span></h1>
       <p id="date" class="sous-titre">Chargement…</p>
     </div>
     <button id="installer" class="bouton-clair" hidden>Installer</button>
@@ -44,8 +57,8 @@
         <p id="ecart" class="sous-titre"></p>
         <p id="avec-promos" class="sous-titre baisse-txt" hidden></p>
       </div>
-      <p id="alerte-prix" class="alerte" hidden></p>
       <ul id="liste-panier" class="liste"></ul>
+      <p id="alerte-prix" class="alerte" hidden></p>
       <div class="actions">
         <button id="ajouter-panier" class="bouton">Ajouter un produit</button>
         <button id="panier-base" class="bouton-discret">Revenir au panier de base</button>
