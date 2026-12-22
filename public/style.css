@@ -47,7 +47,10 @@ button { font: inherit; color: inherit; }
 .sous-titre { margin: 0; font-size: .85rem; color: var(--doux); }
 main { max-width: 640px; margin: 0 auto; padding: 12px; }
 .bandeau { margin: 0; padding: 8px 16px; background: #fff4e0; color: #6b3d00; font-size: .9rem; text-align: center; }
-.resume { margin: 4px 4px 10px; color: var(--doux); font-size: .9rem; }
+.resume { margin: 4px 4px 10px; color: var(--doux); font-size: .9rem; line-height: 1.4; min-height: 2.8em; }
+/* Place gardée pendant le chargement, pour que rien ne bouge quand les promos arrivent */
+#puces-promos { min-height: 44px; }
+body.charge main { min-height: 100vh; }
 .vide { text-align: center; color: var(--doux); padding: 32px 16px; }
 .note { color: var(--doux); font-size: .8rem; margin: 16px 4px; }
 

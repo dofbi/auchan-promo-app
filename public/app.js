@@ -729,6 +729,7 @@ async function demarrer() {
   }
   if (!catalogueValide(cat)) {
     $("date").textContent = "Pas de prix disponibles pour l'instant.";
+    document.body.classList.remove("charge");
     return;
   }
   await new Promise((r) => setTimeout(r)); // couper le long travail en deux : lecture, puis affichage
@@ -738,6 +739,7 @@ async function demarrer() {
   if (etat.exemple) { bandeau.textContent = "Données d'exemple : les vrais prix arrivent après le premier relevé."; bandeau.hidden = false; }
   else if (!navigator.onLine) { bandeau.textContent = `Hors connexion : prix du ${dateLisible(cat.date)}.`; bandeau.hidden = false; }
   dessiner();
+  document.body.classList.remove("charge");
 
   // L'historique (courbes) n'est utile que pour les favoris et la fiche : on le lit quand le téléphone est libre.
   const plusTard = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
