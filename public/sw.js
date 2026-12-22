@@ -1,9 +1,12 @@
 // Service worker : l'application s'ouvre sans connexion.
 // - fichiers de l'application : cache d'abord ;
-// - catalogue.json et historique.json : réseau d'abord, puis la dernière copie enregistrée.
-const VERSION = "v4";
+// - catalogue.json et historique.json : réseau d'abord, puis la dernière copie enregistrée ;
+// - photos réduites des produits : gardées sur le téléphone, téléchargées une seule fois.
+const VERSION = "v5";
 const COQUILLE = `coquille-${VERSION}`;
 const DONNEES = "donnees";
+const IMAGES = "images";
+const MAX_IMAGES = 800; // environ 5 Ko chacune en WebP réduit
 const FICHIERS = [
   "./",
   "index.html",
@@ -24,7 +27,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((cles) => Promise.all(cles.filter((k) => k !== COQUILLE && k !== DONNEES).map((k) => caches.delete(k))))
+      .then((cles) => Promise.all(cles.filter((k) => k !== COQUILLE && k !== DONNEES && k !== IMAGES).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -32,6 +35,24 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+
+  if (url.pathname === "/.netlify/images") {
+    e.respondWith(
+      caches.open(IMAGES).then((c) =>
+        c.match(e.request).then((trouvee) => {
+          if (trouvee) return trouvee;
+          return fetch(e.request).then((r) => {
+            if (r.ok) {
+              const copie = r.clone();
+              e.waitUntil(c.put(e.request, copie).then(() => elaguer(c)).catch(() => {}));
+            }
+            return r;
+          });
+        })
+      )
+    );
+    return;
+  }
 
   const nom = url.pathname.split("/").pop();
   if (FRAIS.includes(nom)) {
@@ -51,3 +72,9 @@ self.addEventListener("fetch", (e) => {
 
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
 });
+
+// Garde les MAX_IMAGES photos les plus récentes.
+async function elaguer(c) {
+  const cles = await c.keys();
+  for (let i = 0; i < cles.length - MAX_IMAGES; i++) await c.delete(cles[i]);
+}

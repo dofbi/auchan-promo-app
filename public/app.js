@@ -18,7 +18,7 @@ const etat = {
   panier: null, // null = panier de base
   vue: "promos",
   promos: { rayon: -1, n: PAR_PAGE },
-  chercher: { rayon: -1, n: PAR_PAGE, texte: "", prixMax: 0 },
+  chercher: { rayon: -1, n: PAR_PAGE, texte: "", tranche: 0 },
   altOuvertes: new Set(),
   ficheOuverte: null,
   exemple: false,
@@ -133,11 +133,32 @@ function remplacerDansPanier(ancien, nouveau) {
   etat.altOuvertes.delete(ancien);
 }
 
-function imageDe(p) {
+// Les photos d'Auchan pèsent souvent près de 1 Mo. On demande au CDN d'images de Netlify
+// une version réduite (largeur en pixels, format WebP), gardée ensuite sur le téléphone
+// par le service worker. Si la version réduite échoue, on prend l'originale.
+function imageOriginale(p) {
   const base = etat.cat && etat.cat.image;
   if (!p.i || typeof base !== "string" || !base.startsWith(IMAGES)) return "";
   if (!/^[\w./-]+$/.test(p.i) || p.i.includes("..")) return "";
   return base + p.i;
+}
+
+function imageDe(p, largeur) {
+  const o = imageOriginale(p);
+  return o ? `/.netlify/images?url=${encodeURIComponent(o)}&w=${largeur}&fm=webp&q=70` : "";
+}
+
+function poserImage(img, p, largeur) {
+  const src = imageDe(p, largeur);
+  img.onerror = null;
+  if (!src) { img.removeAttribute("src"); return false; }
+  img.onerror = () => {
+    img.onerror = null;
+    const o = imageOriginale(p);
+    if (o && img.src !== o) img.src = o;
+  };
+  img.src = src;
+  return true;
 }
 
 function nomRayon(p) {
@@ -270,8 +291,7 @@ function bouton(texte, label, action) {
 function ligneProduit(p, options = {}) {
   const li = $("modele-produit").content.firstElementChild.cloneNode(true);
   const img = li.querySelector(".vignette");
-  const src = imageDe(p);
-  if (src) img.src = src; else img.classList.add("sans");
+  if (!poserImage(img, p, 112)) img.classList.add("sans");
   li.querySelector(".nom").textContent = p.n;
   li.querySelector(".unite").textContent = prixUnitaire(p);
   badges(li.querySelector(".badges"), p);
@@ -398,26 +418,37 @@ function vuePanier() {
   $("panier-base").hidden = !etat.panier;
 }
 
-const PRIX_MAX = [0, 500, 1000, 2000, 5000];
+// Tranches de prix : [libellé, prix minimum exclu, prix maximum inclus].
+const TRANCHES = [
+  ["Tous les prix", 0, Infinity],
+  ["500 F ou moins", 0, 500],
+  ["500 à 1 000 F", 500, 1000],
+  ["1 000 à 2 000 F", 1000, 2000],
+  ["2 000 à 5 000 F", 2000, 5000],
+  ["Plus de 5 000 F", 5000, Infinity],
+];
 
 function vueChercher() {
   const st = etat.chercher;
   const mots = sansAccents(st.texte).split(/\s+/).filter(Boolean);
   let trouves = etat.cat.produits;
   if (mots.length) trouves = trouves.filter((p) => mots.every((m) => p._n.includes(m)));
-  if (st.prixMax > 0) trouves = trouves.filter((p) => p.p <= st.prixMax).sort((a, b) => a.p - b.p || a.n.localeCompare(b.n, "fr"));
-  $("puces-prix").replaceChildren(...PRIX_MAX.map((m) => {
+  if (st.tranche > 0) {
+    const [, bas, haut] = TRANCHES[st.tranche];
+    trouves = trouves.filter((p) => p.p > bas && p.p <= haut).sort((a, b) => a.p - b.p || a.n.localeCompare(b.n, "fr"));
+  }
+  $("puces-prix").replaceChildren(...TRANCHES.map(([libelle], i) => {
     const b = document.createElement("button");
     b.className = "puce";
-    b.textContent = m ? `${fcfa(m)} ou moins` : "Tous les prix";
-    b.setAttribute("aria-pressed", String(st.prixMax === m));
-    b.addEventListener("click", () => { st.prixMax = m; st.rayon = -1; st.n = PAR_PAGE; dessiner(); });
+    b.textContent = libelle;
+    b.setAttribute("aria-pressed", String(st.tranche === i));
+    b.addEventListener("click", () => { st.tranche = i; st.rayon = -1; st.n = PAR_PAGE; dessiner(); });
     return b;
   }));
   puces($("puces-chercher"), trouves, st.rayon, (r) => { st.rayon = r; st.n = PAR_PAGE; dessiner(); });
   const vus = st.rayon < 0 ? trouves : trouves.filter((p) => p.r === st.rayon);
-  $("resume-chercher").textContent = mots.length || st.rayon >= 0 || st.prixMax > 0
-    ? `${vus.length} produit${vus.length > 1 ? "s" : ""}${st.prixMax > 0 ? `, du moins cher au plus cher` : ""}`
+  $("resume-chercher").textContent = mots.length || st.rayon >= 0 || st.tranche > 0
+    ? `${vus.length} produit${vus.length > 1 ? "s" : ""}${st.tranche > 0 ? `, du moins cher au plus cher` : ""}`
     : `${etat.cat.produits.length} produits suivis. Touchez un produit pour voir l'évolution de son prix.`;
   remplir($("liste-chercher"), vus, st.n, $("plus-chercher"));
 }
@@ -442,9 +473,7 @@ function remplirFiche(slug) {
   const sous = p.sr ? etat.cat.sous[p.sr - 1] : "";
   $("fiche-rayon").textContent = [nomRayon(p), sous].filter(Boolean).join(" › ");
   const img = $("fiche-image");
-  const src = imageDe(p);
-  img.hidden = !src;
-  if (src) img.src = src; else img.removeAttribute("src");
+  img.hidden = !poserImage(img, p, 200);
   $("fiche-prix").textContent = fcfa(p.p);
   $("fiche-barre").textContent = p.pn > p.p ? fcfa(p.pn) : "";
   badges($("fiche-badges"), p);

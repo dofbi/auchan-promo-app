@@ -11,11 +11,18 @@ En ligne : https://bonplan-auchan.netlify.app
   (au kilo ou au litre quand on le connaît), avec un bouton Remplacer.
 - **Favoris** : les produits suivis (☆), avec une petite courbe de prix.
 - **Chercher** : tout le catalogue (plus de 3 000 produits), recherche sans accents, filtre par rayon
-  et par prix maximum (500, 1 000, 2 000 ou 5 000 F), du moins cher au plus cher.
+  et par tranche de prix (500 F ou moins, 500 à 1 000 F, 1 000 à 2 000 F, 2 000 à 5 000 F, plus de 5 000 F),
+  du moins cher au plus cher.
 - **Fiche produit** : prix, prix normal, fin de promo, prix au kilo ou au litre, courbe des relevés,
   plus bas et plus haut prix, produits du même type moins chers, lien vers auchan.sn.
 
 Favoris et panier restent sur le téléphone (localStorage), rien n'est envoyé.
+
+## Photos
+Les photos d'Auchan pèsent souvent près de 1 Mo. L'appli demande au CDN d'images de Netlify une version
+réduite en WebP (`/.netlify/images`, autorisé dans `netlify.toml`), de quelques Ko. Le service worker garde
+les 800 dernières sur le téléphone : chaque photo n'est téléchargée qu'une fois. Si la version réduite
+échoue, l'appli affiche l'originale.
 
 ## Données
 Le relevé (dépôt privé `auchan-promo`) publie chaque samedi `catalogue.json` et `historique.json` à côté de `public/`.

@@ -1,0 +1,7 @@
+# Lu au moment de la mise en ligne (depuis ce dossier).
+[build]
+  publish = "public"
+
+# Autoriser le CDN d'images de Netlify à réduire les photos des produits d'Auchan.
+[images]
+  remote_images = ["https://s3\\.auchan\\.sn/auchan-prod-public/products/.*"]
