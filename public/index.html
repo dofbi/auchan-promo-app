@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Panier Auchan Sénégal</title>
+  <meta name="description" content="Le prix du panier de base et les meilleures promos Auchan Sénégal, chaque semaine, même sans connexion.">
+  <meta name="theme-color" content="#0b7a3b">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="entete">
+    <div>
+      <h1>Panier Auchan</h1>
+      <p id="date" class="sous-titre">Chargement…</p>
+    </div>
+    <button id="installer" class="bouton" hidden>Installer</button>
+  </header>
+
+  <p id="bandeau" class="bandeau" hidden></p>
+
+  <main>
+    <section class="carte total">
+      <p class="etiquette">Panier de base</p>
+      <p id="total" class="montant">–</p>
+      <p id="economie" class="sous-titre"></p>
+    </section>
+
+    <section id="mes-produits-bloc" class="carte" hidden>
+      <h2>Mes produits <span id="mon-total" class="pastille"></span></h2>
+      <ul id="mes-produits" class="liste"></ul>
+    </section>
+
+    <section class="carte">
+      <h2>Panier de base</h2>
+      <ul id="panier" class="liste"></ul>
+    </section>
+
+    <section class="carte">
+      <h2>Meilleures promos</h2>
+      <input id="recherche" class="recherche" type="search" placeholder="Chercher un produit" aria-label="Chercher un produit">
+      <ul id="promos" class="liste"></ul>
+    </section>
+
+    <p class="note">Touchez ☆ pour suivre un produit. Prix relevés sur auchan.sn, ils peuvent changer en magasin.</p>
+  </main>
+
+  <template id="modele-produit">
+    <li class="produit">
+      <button class="etoile" aria-label="Suivre ce produit">☆</button>
+      <div class="infos">
+        <a class="nom" target="_blank" rel="noopener noreferrer"></a>
+        <span class="badges"></span>
+      </div>
+      <div class="prix">
+        <span class="actuel"></span>
+        <s class="barre"></s>
+      </div>
+    </li>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
