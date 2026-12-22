@@ -416,6 +416,7 @@ function vuePromos() {
 }
 
 function vueFavoris() {
+  chargerHistorique();
   const favs = [...etat.favoris].map((s) => etat.parSlug.get(s)).filter(Boolean).sort((a, b) => a.n.localeCompare(b.n, "fr"));
   $("vide-favoris").hidden = favs.length > 0;
   $("liste-favoris").replaceChildren(...favs.map((p) => ligneProduit(p, { mini: true })));
@@ -670,6 +671,7 @@ function ouvrirFiche(slug) {
   if (!etat.parSlug.has(slug)) return;
   const dejaOuverte = !!etat.ficheOuverte;
   etat.ficheOuverte = slug;
+  chargerHistorique();
   remplirFiche(slug);
   $("fiche").hidden = false;
   $("voile").hidden = false;
@@ -695,7 +697,7 @@ function choisirVue() {
 }
 
 async function lireJSON(nom) {
-  const r = await fetch(nom, { cache: "no-cache" });
+  const r = await fetch(nom); // le serveur demande déjà de revérifier ces fichiers (_headers)
   if (!r.ok) throw new Error(`${nom} : ${r.status}`);
   return r.json();
 }
@@ -729,6 +731,7 @@ async function demarrer() {
     $("date").textContent = "Pas de prix disponibles pour l'instant.";
     return;
   }
+  await new Promise((r) => setTimeout(r)); // couper le long travail en deux : lecture, puis affichage
   preparer(cat);
   $("date").textContent = `${cat.produits.length} produits · prix du ${dateLisible(cat.date)}`;
   const bandeau = $("bandeau");
@@ -736,10 +739,24 @@ async function demarrer() {
   else if (!navigator.onLine) { bandeau.textContent = `Hors connexion : prix du ${dateLisible(cat.date)}.`; bandeau.hidden = false; }
   dessiner();
 
-  try {
-    const h = await lireJSON(etat.exemple ? "historique.exemple.json" : "historique.json");
-    if (h && Array.isArray(h.dates) && h.prix && typeof h.prix === "object") { etat.hist = h; dessiner(); }
-  } catch { /* les courbes attendront */ }
+  // L'historique (courbes) n'est utile que pour les favoris et la fiche : on le lit quand le téléphone est libre.
+  const plusTard = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+  plusTard(() => chargerHistorique());
+}
+
+let historiqueEnCours = null;
+function chargerHistorique() {
+  if (!historiqueEnCours && etat.cat) {
+    historiqueEnCours = lireJSON(etat.exemple ? "historique.exemple.json" : "historique.json")
+      .then((h) => {
+        if (h && Array.isArray(h.dates) && h.prix && typeof h.prix === "object") {
+          etat.hist = h;
+          if (etat.vue === "favoris" || etat.ficheOuverte) dessiner();
+        }
+      })
+      .catch(() => { historiqueEnCours = null; /* les courbes attendront */ });
+  }
+  return historiqueEnCours;
 }
 
 window.addEventListener("hashchange", () => { choisirVue(); dessiner(); window.scrollTo(0, 0); });

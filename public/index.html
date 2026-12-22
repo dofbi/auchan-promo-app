@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Bon plan Auchan.sn : les promos et le bon prix chez Auchan Sénégal</title>
+  <title>Bon plan Auchan.sn : promos et bons prix au Sénégal</title>
   <meta name="description" content="Les promos, le prix de vos produits favoris et de votre panier chez Auchan Sénégal, chaque semaine, même sans connexion.">
   <meta name="theme-color" content="#0b7a3b">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Bon plan Auchan.sn">
   <meta property="og:title" content="Les promos d'Auchan.sn cette semaine">
-  <meta property="og:description" content="Payez le bon prix : les plus grosses remises, le panier du mois d'une famille et le même type de produit moins cher. Gratuit, même sans connexion.">
+  <meta property="og:description" content="Les promos de la semaine, le panier du mois d'une famille et des produits moins chers. Gratuit, même sans connexion.">
   <meta property="og:url" content="https://bonplan-auchan.netlify.app/">
   <meta property="og:image" content="https://bonplan-auchan.netlify.app/partage.png">
   <meta property="og:image:width" content="1200">
@@ -23,6 +23,8 @@
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="catalogue.json" as="fetch" crossorigin>
+  <script src="app.js" defer></script>
 </head>
 <body>
   <header class="entete">
@@ -37,7 +39,7 @@
 
   <main>
     <section id="vue-promos" class="vue" data-vue="promos">
-      <p id="resume-promos" class="resume"></p>
+      <p id="resume-promos" class="resume">Chargement des promos de la semaine…</p>
       <div id="puces-promos" class="puces" role="group" aria-label="Rayons"></div>
       <ul id="liste-promos" class="liste"></ul>
       <button id="plus-promos" class="plus" hidden>Voir plus</button>
@@ -130,6 +132,5 @@
     </li>
   </template>
 
-  <script src="app.js"></script>
 </body>
 </html>
