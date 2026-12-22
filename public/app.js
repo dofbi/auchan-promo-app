@@ -59,7 +59,7 @@ function prixUnitaire(p) {
   const u = String(p.u || "").toLowerCase();
   const q = Number(p.q);
   if (!(q > 0)) return "";
-  const parts = { kg: ["kg", 1], g: ["kg", 1000], l: ["L", 1], ml: ["L", 1000], cl: ["L", 100] }[u];
+  const parts = { kg: ["kg", 1], g: ["kg", 1000], l: ["L", 1], lt: ["L", 1], ml: ["L", 1000], cl: ["L", 100] }[u];
   if (!parts) return "";
   const [unite, div] = parts;
   const qte = q / div;
