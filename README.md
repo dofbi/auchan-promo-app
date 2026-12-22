@@ -6,17 +6,21 @@ En ligne : https://bonplan-auchan.netlify.app
 
 ## Écrans (mobile first, barre d'onglets en bas)
 - **Promos** : tous les produits en promo, plus grosse remise d'abord, filtre par rayon.
-- **Favoris** : les produits suivis (☆), avec une petite courbe de prix.
 - **Panier** : le panier de base (9 produits courants, 1 de chaque) ou le vôtre ; quantités modifiables,
-  total et écart avec le relevé précédent.
-- **Chercher** : tout le catalogue (plus de 3 000 produits), recherche sans accents et filtre par rayon.
+  total et écart avec le relevé précédent. Pour chaque produit, les produits du même type moins chers
+  (au kilo ou au litre quand on le connaît), avec un bouton Remplacer.
+- **Favoris** : les produits suivis (☆), avec une petite courbe de prix.
+- **Chercher** : tout le catalogue (plus de 3 000 produits), recherche sans accents, filtre par rayon
+  et par prix maximum (500, 1 000, 2 000 ou 5 000 F), du moins cher au plus cher.
 - **Fiche produit** : prix, prix normal, fin de promo, prix au kilo ou au litre, courbe des relevés,
-  plus bas et plus haut prix, lien vers auchan.sn.
+  plus bas et plus haut prix, produits du même type moins chers, lien vers auchan.sn.
 
 Favoris et panier restent sur le téléphone (localStorage), rien n'est envoyé.
 
 ## Données
 Le relevé (dépôt privé `auchan-promo`) publie chaque samedi `catalogue.json` et `historique.json` à côté de `public/`.
+Pour mettre en ligne une nouvelle version de l'appli sans attendre samedi : dans `auchan-promo`, Actions,
+« Run workflow » avec la case « appli seulement ».
 Tant qu'il n'y en a pas, l'application montre `catalogue.exemple.json` avec un bandeau « Données d'exemple ».
 
 ## Essayer en local

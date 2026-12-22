@@ -145,3 +145,13 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
 @media (min-width: 700px) {
   .onglets { max-width: 640px; margin: 0 auto; border: 1px solid var(--ligne); border-bottom: 0; border-radius: 16px 16px 0 0; }
 }
+
+.alternatives { margin-top: 14px; }
+.alternatives h3 { margin: 0 0 6px; font-size: .95rem; }
+.alt-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.alt { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--vert-doux); }
+.alt .ouvrir { font-size: .85rem; }
+.alt .alt-prix { font-size: .78rem; color: var(--doux); }
+.alt .bouton-discret { padding: 6px 12px; font-size: .85rem; }
+.produit .voir-alt { grid-column: 1 / 5; justify-self: start; background: none; border: 0; color: var(--vert); font-size: .85rem; padding: 4px 0; cursor: pointer; text-decoration: underline; }
+.produit .alt-liste { grid-column: 1 / 5; }

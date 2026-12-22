@@ -47,11 +47,12 @@
         <button id="ajouter-panier" class="bouton">Ajouter un produit</button>
         <button id="panier-base" class="bouton-discret">Revenir au panier de base</button>
       </div>
-      <p class="note">Le total, c'est le prix du jour de chaque produit multiplié par sa quantité. Le panier de base contient 9 produits courants, 1 de chaque ; changez les quantités ou ajoutez vos produits.</p>
+      <p class="note">Le total, c'est le prix du jour de chaque produit multiplié par sa quantité. Le panier de base contient 9 produits courants, 1 de chaque ; changez les quantités, ajoutez vos produits, ou remplacez-en un par un produit du même type moins cher.</p>
     </section>
 
     <section id="vue-chercher" class="vue" data-vue="chercher" hidden>
       <input id="recherche" class="recherche" type="search" placeholder="Chercher parmi tous les produits" aria-label="Chercher un produit" autocomplete="off">
+      <div id="puces-prix" class="puces" role="group" aria-label="Prix maximum"></div>
       <div id="puces-chercher" class="puces" role="group" aria-label="Rayons"></div>
       <p id="resume-chercher" class="resume"></p>
       <ul id="liste-chercher" class="liste"></ul>
@@ -63,8 +64,8 @@
 
   <nav class="onglets" aria-label="Sections">
     <a href="#promos" data-onglet="promos"><span class="ico" aria-hidden="true">%</span>Promos</a>
-    <a href="#favoris" data-onglet="favoris"><span class="ico" aria-hidden="true">★</span>Favoris</a>
     <a href="#panier" data-onglet="panier"><span class="ico" aria-hidden="true">🛒</span>Panier</a>
+    <a href="#favoris" data-onglet="favoris"><span class="ico" aria-hidden="true">★</span>Favoris</a>
     <a href="#chercher" data-onglet="chercher"><span class="ico" aria-hidden="true">⌕</span>Chercher</a>
   </nav>
 
@@ -84,6 +85,10 @@
       <div id="fiche-courbe"></div>
       <figcaption id="fiche-legende" class="sous-titre"></figcaption>
     </figure>
+    <div id="fiche-alternatives" class="alternatives" hidden>
+      <h3>Du même type, moins cher</h3>
+      <ul id="fiche-alt-liste" class="alt-liste"></ul>
+    </div>
     <div class="actions">
       <button id="fiche-suivre" class="bouton"></button>
       <button id="fiche-panier" class="bouton-discret"></button>

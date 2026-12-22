@@ -1,7 +1,7 @@
 // Service worker : l'application s'ouvre sans connexion.
 // - fichiers de l'application : cache d'abord ;
 // - catalogue.json et historique.json : réseau d'abord, puis la dernière copie enregistrée.
-const VERSION = "v3";
+const VERSION = "v4";
 const COQUILLE = `coquille-${VERSION}`;
 const DONNEES = "donnees";
 const FICHIERS = [

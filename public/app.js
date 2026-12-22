@@ -18,7 +18,8 @@ const etat = {
   panier: null, // null = panier de base
   vue: "promos",
   promos: { rayon: -1, n: PAR_PAGE },
-  chercher: { rayon: -1, n: PAR_PAGE, texte: "" },
+  chercher: { rayon: -1, n: PAR_PAGE, texte: "", prixMax: 0 },
+  altOuvertes: new Set(),
   ficheOuverte: null,
   exemple: false,
 };
@@ -55,16 +56,81 @@ function remise(p) {
   return p.pn > p.p ? Math.round((100 * (p.pn - p.p)) / p.pn) : 0;
 }
 
-function prixUnitaire(p) {
+// Quantité en kg ou en litres, quand le site la donne.
+function mesure(p) {
   const u = String(p.u || "").toLowerCase();
   const q = Number(p.q);
-  if (!(q > 0)) return "";
   const parts = { kg: ["kg", 1], g: ["kg", 1000], l: ["L", 1], lt: ["L", 1], ml: ["L", 1000], cl: ["L", 100] }[u];
-  if (!parts) return "";
-  const [unite, div] = parts;
-  const qte = q / div;
-  if (!(qte > 0) || qte === 1) return "";
-  return `${fcfa(p.p / qte)} le ${unite}`;
+  if (!(q > 0) || !parts) return null;
+  return { unite: parts[0], qte: q / parts[1] };
+}
+
+function prixUnitaire(p) {
+  const m = mesure(p);
+  if (!m || m.qte === 1) return "";
+  return `${fcfa(p.p / m.qte)} le ${m.unite}`;
+}
+
+// ---- Produits du même type ----
+
+const MOTS_VIDES = new Set(["avec", "sans", "pour", "pack", "sachet", "boite", "bouteille", "flacon", "auchan", "lot", "pot", "piece", "pieces", "format", "promo", "offre", "gratuit"]);
+function motsDe(nom) {
+  return new Set(sansAccents(nom).split(/[^a-z]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m)));
+}
+
+// Valeur à comparer : prix au kilo ou au litre si on la connaît, sinon prix de l'article.
+function valeur(p) {
+  const m = mesure(p);
+  return m ? { cle: m.unite, v: p.p / m.qte } : { cle: "article", v: p.p };
+}
+
+// Produits du même sous-rayon (ou du même rayon avec un mot du nom en commun),
+// moins chers au kilo, au litre ou à l'article. Les moins chers d'abord.
+function alternatives(p, max = 3) {
+  const ref = valeur(p);
+  const out = [];
+  for (const x of etat.cat.produits) {
+    if (x.s === p.s) continue;
+    const memeType = p.sr ? x.sr === p.sr : x.r === p.r;
+    if (!memeType) continue;
+    let commun = false;
+    for (const m of x._mots) if (p._mots.has(m)) { commun = true; break; }
+    if (!p.sr && !commun) continue;
+    const v = valeur(x);
+    if (v.cle !== ref.cle || v.v >= ref.v) continue;
+    out.push({ x, v: v.v, commun });
+  }
+  out.sort((a, b) => (b.commun - a.commun) || a.v - b.v);
+  return out.slice(0, max).map((o) => o.x);
+}
+
+function ligneAlternative(p, original, remplacer) {
+  const li = document.createElement("li");
+  li.className = "alt";
+  const gauche = document.createElement("button");
+  gauche.className = "ouvrir";
+  const nom = document.createElement("span");
+  nom.className = "nom";
+  nom.textContent = p.n;
+  const prix = document.createElement("span");
+  prix.className = "alt-prix";
+  const pu = prixUnitaire(p);
+  const ecart = valeur(original).v - valeur(p).v;
+  prix.textContent = `${fcfa(p.p)}${pu ? ` · ${pu}` : ""} · ${fcfa(ecart)} de moins ${mesure(p) ? `le ${mesure(p).unite}` : ""}`.trim();
+  gauche.append(nom, prix);
+  gauche.addEventListener("click", () => ouvrirFiche(p.s));
+  li.append(gauche);
+  if (remplacer) li.append(bouton("Remplacer", `Remplacer ${original.n} par ${p.n}`, remplacer));
+  return li;
+}
+
+function remplacerDansPanier(ancien, nouveau) {
+  const lignes = lignesPanier().map(([s, q]) => [s === ancien ? nouveau : s, q]);
+  const p = {};
+  for (const [s, q] of lignes) p[s] = (p[s] || 0) + q;
+  etat.panier = p;
+  ecrireStockage(CLE_PANIER, p);
+  etat.altOuvertes.delete(ancien);
 }
 
 function imageDe(p) {
@@ -243,6 +309,25 @@ function ligneProduit(p, options = {}) {
       bouton("+", `Un ${p.n} de plus`, () => { changerPanier(p.s, 1); dessiner(); }),
     );
     li.append(q);
+    const alts = alternatives(p);
+    if (alts.length) {
+      const ouvert = etat.altOuvertes.has(p.s);
+      const voir = document.createElement("button");
+      voir.className = "voir-alt";
+      voir.textContent = ouvert ? "Masquer les produits moins chers" : `${alts.length === 1 ? "1 produit" : `${alts.length} produits`} du même type moins cher${alts.length > 1 ? "s" : ""}`;
+      voir.setAttribute("aria-expanded", String(ouvert));
+      voir.addEventListener("click", () => {
+        if (ouvert) etat.altOuvertes.delete(p.s); else etat.altOuvertes.add(p.s);
+        dessiner();
+      });
+      li.append(voir);
+      if (ouvert) {
+        const ul = document.createElement("ul");
+        ul.className = "alt-liste";
+        ul.append(...alts.map((a) => ligneAlternative(a, p, () => { remplacerDansPanier(p.s, a.s); dessiner(); })));
+        li.append(ul);
+      }
+    }
   }
   return li;
 }
@@ -313,15 +398,26 @@ function vuePanier() {
   $("panier-base").hidden = !etat.panier;
 }
 
+const PRIX_MAX = [0, 500, 1000, 2000, 5000];
+
 function vueChercher() {
   const st = etat.chercher;
   const mots = sansAccents(st.texte).split(/\s+/).filter(Boolean);
   let trouves = etat.cat.produits;
   if (mots.length) trouves = trouves.filter((p) => mots.every((m) => p._n.includes(m)));
+  if (st.prixMax > 0) trouves = trouves.filter((p) => p.p <= st.prixMax).sort((a, b) => a.p - b.p || a.n.localeCompare(b.n, "fr"));
+  $("puces-prix").replaceChildren(...PRIX_MAX.map((m) => {
+    const b = document.createElement("button");
+    b.className = "puce";
+    b.textContent = m ? `${fcfa(m)} ou moins` : "Tous les prix";
+    b.setAttribute("aria-pressed", String(st.prixMax === m));
+    b.addEventListener("click", () => { st.prixMax = m; st.rayon = -1; st.n = PAR_PAGE; dessiner(); });
+    return b;
+  }));
   puces($("puces-chercher"), trouves, st.rayon, (r) => { st.rayon = r; st.n = PAR_PAGE; dessiner(); });
   const vus = st.rayon < 0 ? trouves : trouves.filter((p) => p.r === st.rayon);
-  $("resume-chercher").textContent = mots.length || st.rayon >= 0
-    ? `${vus.length} produit${vus.length > 1 ? "s" : ""}`
+  $("resume-chercher").textContent = mots.length || st.rayon >= 0 || st.prixMax > 0
+    ? `${vus.length} produit${vus.length > 1 ? "s" : ""}${st.prixMax > 0 ? `, du moins cher au plus cher` : ""}`
     : `${etat.cat.produits.length} produits suivis. Touchez un produit pour voir l'évolution de son prix.`;
   remplir($("liste-chercher"), vus, st.n, $("plus-chercher"));
 }
@@ -343,7 +439,8 @@ function remplirFiche(slug) {
   const p = etat.parSlug.get(slug);
   if (!p) return;
   $("fiche-nom").textContent = p.n;
-  $("fiche-rayon").textContent = nomRayon(p);
+  const sous = p.sr ? etat.cat.sous[p.sr - 1] : "";
+  $("fiche-rayon").textContent = [nomRayon(p), sous].filter(Boolean).join(" › ");
   const img = $("fiche-image");
   const src = imageDe(p);
   img.hidden = !src;
@@ -367,6 +464,9 @@ function remplirFiche(slug) {
     zone.replaceChildren();
     $("fiche-legende").textContent = "La courbe des prix apparaîtra après le prochain relevé du samedi.";
   }
+  const alts = alternatives(p, 5);
+  $("fiche-alternatives").hidden = alts.length === 0;
+  $("fiche-alt-liste").replaceChildren(...alts.map((a) => ligneAlternative(a, p, null)));
   $("fiche-suivre").textContent = etat.favoris.has(slug) ? "★ Suivi" : "☆ Suivre ce produit";
   const q = Object.fromEntries(lignesPanier())[slug] || 0;
   $("fiche-panier").textContent = q ? `Dans le panier (${q}) · ajouter 1` : "Ajouter au panier";
@@ -414,7 +514,13 @@ function catalogueValide(c) {
 
 function preparer(cat) {
   cat.produits = cat.produits.filter((p) => p && slugValide(p.s) && typeof p.n === "string" && Number.isFinite(p.p) && p.p > 0);
-  cat.produits.forEach((p) => { p._n = sansAccents(p.n); etat.parSlug.set(p.s, p); });
+  const nbSous = Array.isArray(cat.sous) ? cat.sous.length : 0;
+  cat.produits.forEach((p) => {
+    p._n = sansAccents(p.n);
+    p._mots = motsDe(p.n);
+    if (!(Number.isInteger(p.sr) && p.sr >= 1 && p.sr <= nbSous)) delete p.sr;
+    etat.parSlug.set(p.s, p);
+  });
   etat.cat = cat;
 }
 

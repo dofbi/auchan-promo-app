@@ -2,7 +2,7 @@
  "date": "2026-12-22",
  "precedent": "2026-12-15",
  "source": "exemple",
- "nb": 10,
+ "nb": 15,
  "nb_promos": 3,
  "image": "https://s3.auchan.sn/auchan-prod-public/products/",
  "rayons": [
@@ -43,7 +43,8 @@
    "u": "L",
    "q": 5,
    "v": -1000,
-   "b": true
+   "b": true,
+   "sr": 2
   },
   {
    "s": "lait-en-poudr-nido-sachet-370g-10021255",
@@ -93,7 +94,8 @@
    "u": "G",
    "q": 500,
    "v": -100,
-   "b": true
+   "b": true,
+   "sr": 1
   },
   {
    "s": "sucre-morceaux-az-challenge-1kg-10032522",
@@ -114,6 +116,56 @@
    "q": 1,
    "v": -200,
    "b": true
+  },
+  {
+   "s": "spaghetti-panzani-500g-exemple",
+   "n": "Spaghetti Panzani 500 g (exemple)",
+   "p": 400,
+   "r": 1,
+   "sr": 1,
+   "u": "Kg",
+   "q": 0.5
+  },
+  {
+   "s": "coquillettes-maman-1kg-exemple",
+   "n": "Coquillettes Maman 1 kg (exemple)",
+   "p": 750,
+   "r": 1,
+   "sr": 1,
+   "u": "Kg",
+   "q": 1
+  },
+  {
+   "s": "huile-vegetale-dinor-5l-exemple",
+   "n": "Huile végétale Dinor 5 L (exemple)",
+   "p": 7500,
+   "r": 1,
+   "sr": 2,
+   "u": "Lt",
+   "q": 5
+  },
+  {
+   "s": "dentifrice-signal-75ml-exemple",
+   "n": "Signal dentifrice blancheur 75 ml (exemple)",
+   "p": 1100,
+   "r": 3,
+   "sr": 3,
+   "u": "Lt",
+   "q": 0.075
+  },
+  {
+   "s": "dentifrice-colgate-100ml-exemple",
+   "n": "Colgate dentifrice protection 100 ml (exemple)",
+   "p": 1200,
+   "r": 3,
+   "sr": 3,
+   "u": "Lt",
+   "q": 0.1
   }
+ ],
+ "sous": [
+  "Pâtes",
+  "Huiles",
+  "Dentifrices"
  ]
 }
