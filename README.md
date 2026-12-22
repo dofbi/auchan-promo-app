@@ -1,13 +1,23 @@
-# Panier Auchan Sénégal (PWA)
+# Bon plan Auchan (PWA)
 
-Application web installable sur le téléphone : le prix du panier de base et les meilleures promos Auchan Sénégal, mis à jour chaque semaine, consultable sans connexion.
+Application web installable sur le téléphone : les promos, l'évolution du prix de vos produits favoris
+et le total de votre panier chez Auchan Sénégal. Mise à jour chaque samedi, consultable sans connexion.
+En ligne : https://bonplan-auchan.netlify.app
 
-## Comment ça marche
-- Ce dépôt ne contient que l'application (`public/`). Elle lit un fichier `prix.json`.
-- `prix.json` est produit chaque samedi par le relevé (dépôt privé `auchan-promo`), qui publie `public/` + `prix.json` sur Netlify.
-- Tant qu'aucun relevé n'est publié, l'application affiche `prix.exemple.json` avec un bandeau « Données d'exemple ».
-- Hors connexion, le service worker sert l'application et le dernier `prix.json` reçu.
-- ☆ permet de suivre des produits (gardés sur le téléphone) et d'afficher leur total.
+## Écrans (mobile first, barre d'onglets en bas)
+- **Promos** : tous les produits en promo, plus grosse remise d'abord, filtre par rayon.
+- **Favoris** : les produits suivis (☆), avec une petite courbe de prix.
+- **Panier** : le panier de base (9 produits courants, 1 de chaque) ou le vôtre ; quantités modifiables,
+  total et écart avec le relevé précédent.
+- **Chercher** : tout le catalogue (plus de 3 000 produits), recherche sans accents et filtre par rayon.
+- **Fiche produit** : prix, prix normal, fin de promo, prix au kilo ou au litre, courbe des relevés,
+  plus bas et plus haut prix, lien vers auchan.sn.
+
+Favoris et panier restent sur le téléphone (localStorage), rien n'est envoyé.
+
+## Données
+Le relevé (dépôt privé `auchan-promo`) publie chaque samedi `catalogue.json` et `historique.json` à côté de `public/`.
+Tant qu'il n'y en a pas, l'application montre `catalogue.exemple.json` avec un bandeau « Données d'exemple ».
 
 ## Essayer en local
 ```
@@ -17,6 +27,6 @@ puis ouvrir http://localhost:8000.
 
 ## Fichiers
 - `index.html`, `style.css`, `app.js` : l'application
-- `sw.js` : fonctionnement hors connexion (changer `VERSION` à chaque modification de l'application)
+- `sw.js` : hors connexion (changer `VERSION` à chaque modification de l'application)
 - `manifest.webmanifest`, `icons/` : installation sur Android
-- `_headers` : `prix.json` et `sw.js` jamais gardés en cache par Netlify
+- `_headers` : `catalogue.json`, `historique.json` et `sw.js` jamais gardés en cache par Netlify

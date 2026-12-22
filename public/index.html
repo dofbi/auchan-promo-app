@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Panier Auchan Sénégal</title>
-  <meta name="description" content="Le prix du panier de base et les meilleures promos Auchan Sénégal, chaque semaine, même sans connexion.">
+  <title>Bon plan Auchan</title>
+  <meta name="description" content="Les promos, le prix de vos produits favoris et de votre panier chez Auchan Sénégal, chaque semaine, même sans connexion.">
   <meta name="theme-color" content="#0b7a3b">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
@@ -14,51 +14,96 @@
 <body>
   <header class="entete">
     <div>
-      <h1>Panier Auchan</h1>
+      <h1 id="titre">Bon plan Auchan</h1>
       <p id="date" class="sous-titre">Chargement…</p>
     </div>
-    <button id="installer" class="bouton" hidden>Installer</button>
+    <button id="installer" class="bouton-clair" hidden>Installer</button>
   </header>
 
   <p id="bandeau" class="bandeau" hidden></p>
 
   <main>
-    <section class="carte total">
-      <p class="etiquette">Panier de base</p>
-      <p id="total" class="montant">–</p>
-      <p id="economie" class="sous-titre"></p>
+    <section id="vue-promos" class="vue" data-vue="promos">
+      <p id="resume-promos" class="resume"></p>
+      <div id="puces-promos" class="puces" role="group" aria-label="Rayons"></div>
+      <ul id="liste-promos" class="liste"></ul>
+      <button id="plus-promos" class="plus" hidden>Voir plus</button>
     </section>
 
-    <section id="mes-produits-bloc" class="carte" hidden>
-      <h2>Mes produits <span id="mon-total" class="pastille"></span></h2>
-      <ul id="mes-produits" class="liste"></ul>
+    <section id="vue-favoris" class="vue" data-vue="favoris" hidden>
+      <p class="resume">Vos produits suivis, avec l'évolution de leur prix.</p>
+      <ul id="liste-favoris" class="liste"></ul>
+      <p id="vide-favoris" class="vide" hidden>Touchez ☆ sur un produit pour le suivre ici.</p>
     </section>
 
-    <section class="carte">
-      <h2>Panier de base</h2>
-      <ul id="panier" class="liste"></ul>
+    <section id="vue-panier" class="vue" data-vue="panier" hidden>
+      <div class="carte total">
+        <p class="etiquette">Mon panier</p>
+        <p id="total" class="montant">–</p>
+        <p id="ecart" class="sous-titre"></p>
+      </div>
+      <ul id="liste-panier" class="liste"></ul>
+      <div class="actions">
+        <button id="ajouter-panier" class="bouton">Ajouter un produit</button>
+        <button id="panier-base" class="bouton-discret">Revenir au panier de base</button>
+      </div>
+      <p class="note">Le total, c'est le prix du jour de chaque produit multiplié par sa quantité. Le panier de base contient 9 produits courants, 1 de chaque ; changez les quantités ou ajoutez vos produits.</p>
     </section>
 
-    <section class="carte">
-      <h2>Meilleures promos</h2>
-      <input id="recherche" class="recherche" type="search" placeholder="Chercher un produit" aria-label="Chercher un produit">
-      <ul id="promos" class="liste"></ul>
+    <section id="vue-chercher" class="vue" data-vue="chercher" hidden>
+      <input id="recherche" class="recherche" type="search" placeholder="Chercher parmi tous les produits" aria-label="Chercher un produit" autocomplete="off">
+      <div id="puces-chercher" class="puces" role="group" aria-label="Rayons"></div>
+      <p id="resume-chercher" class="resume"></p>
+      <ul id="liste-chercher" class="liste"></ul>
+      <button id="plus-chercher" class="plus" hidden>Voir plus</button>
     </section>
 
-    <p class="note">Touchez ☆ pour suivre un produit. Prix relevés sur auchan.sn, ils peuvent changer en magasin.</p>
+    <p class="note">Prix relevés chaque samedi sur auchan.sn. Ils peuvent changer en magasin.</p>
   </main>
+
+  <nav class="onglets" aria-label="Sections">
+    <a href="#promos" data-onglet="promos"><span class="ico" aria-hidden="true">%</span>Promos</a>
+    <a href="#favoris" data-onglet="favoris"><span class="ico" aria-hidden="true">★</span>Favoris</a>
+    <a href="#panier" data-onglet="panier"><span class="ico" aria-hidden="true">🛒</span>Panier</a>
+    <a href="#chercher" data-onglet="chercher"><span class="ico" aria-hidden="true">⌕</span>Chercher</a>
+  </nav>
+
+  <div id="voile" class="voile" hidden></div>
+  <section id="fiche" class="fiche" role="dialog" aria-modal="true" aria-labelledby="fiche-nom" hidden>
+    <button id="fermer" class="fermer" aria-label="Fermer">×</button>
+    <div class="fiche-haut">
+      <img id="fiche-image" alt="" hidden>
+      <div>
+        <h2 id="fiche-nom"></h2>
+        <p id="fiche-rayon" class="sous-titre"></p>
+      </div>
+    </div>
+    <p class="fiche-prix"><span id="fiche-prix" class="montant"></span> <s id="fiche-barre"></s> <span id="fiche-badges" class="badges"></span></p>
+    <p id="fiche-details" class="sous-titre"></p>
+    <figure class="courbe">
+      <div id="fiche-courbe"></div>
+      <figcaption id="fiche-legende" class="sous-titre"></figcaption>
+    </figure>
+    <div class="actions">
+      <button id="fiche-suivre" class="bouton"></button>
+      <button id="fiche-panier" class="bouton-discret"></button>
+    </div>
+    <a id="fiche-lien" class="lien" target="_blank" rel="noopener noreferrer">Voir sur auchan.sn</a>
+  </section>
 
   <template id="modele-produit">
     <li class="produit">
-      <button class="etoile" aria-label="Suivre ce produit">☆</button>
-      <div class="infos">
-        <a class="nom" target="_blank" rel="noopener noreferrer"></a>
+      <img class="vignette" alt="" loading="lazy" decoding="async">
+      <button class="ouvrir">
+        <span class="nom"></span>
+        <span class="unite"></span>
         <span class="badges"></span>
-      </div>
+      </button>
       <div class="prix">
         <span class="actuel"></span>
         <s class="barre"></s>
       </div>
+      <button class="etoile" aria-label="Suivre ce produit">☆</button>
     </li>
   </template>
 

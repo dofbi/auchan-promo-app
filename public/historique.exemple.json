@@ -1,0 +1,59 @@
+{
+ "dates": [
+  "2026-12-08",
+  "2026-12-15",
+  "2026-12-22"
+ ],
+ "prix": {
+  "dieg-bou-diar-double-concentre-de-tomates-pot-400-g-10023684": [
+   1200,
+   1200,
+   1150
+  ],
+  "huile-arachide-niani-plus-5l-10029005": [
+   9900,
+   9900,
+   8900
+  ],
+  "lait-en-poudr-nido-sachet-370g-10021255": [
+   2850,
+   2900,
+   2900
+  ],
+  "madar-savon-antiseptique-classique-150g-12016995": [
+   450,
+   450,
+   450
+  ],
+  "maggi-tablette-fort-60x10g-10007868": [
+   1450,
+   1500,
+   1500
+  ],
+  "riz-brise-royal-umbrella-25kg-10007287": [
+   13900,
+   13500,
+   13500
+  ],
+  "sel-fin-iode-yema-500g-10033559": [
+   250,
+   250,
+   250
+  ],
+  "spaghetti-maman-500g-10007443": [
+   550,
+   550,
+   450
+  ],
+  "sucre-morceaux-az-challenge-1kg-10032522": [
+   900,
+   950,
+   950
+  ],
+  "javel-exemple-1l": [
+   800,
+   800,
+   600
+  ]
+ }
+}

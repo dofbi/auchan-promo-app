@@ -1,151 +1,478 @@
+// Bon plan Auchan : promos, favoris, panier et recherche, même sans connexion.
+// Les données viennent de catalogue.json et historique.json, écrits chaque semaine par le relevé.
+// Tout le texte passe par textContent ; les liens ne vont que vers www.auchan.sn.
 "use strict";
 
-const CLE_SUIVIS = "produits-suivis";
-const cle = (p) => p.url || p.nom;
-const norme = (t) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-const fcfa = (n) => new Intl.NumberFormat("fr-FR").format(n).replace(/\u202f|\u00a0/g, " ") + " F";
+const PAR_PAGE = 40;
+const CLE_FAVORIS = "favoris";
+const CLE_ANCIENS = "produits-suivis"; // version 1 : liste d'adresses
+const CLE_PANIER = "panier";
+const IMAGES = "https://s3.auchan.sn/";
 
-let donnees = null;
-let suivis = new Set(JSON.parse(localStorage.getItem(CLE_SUIVIS) || "[]"));
+const $ = (id) => document.getElementById(id);
+const etat = {
+  cat: null,
+  hist: { dates: [], prix: {} },
+  parSlug: new Map(),
+  favoris: new Set(),
+  panier: null, // null = panier de base
+  vue: "promos",
+  promos: { rayon: -1, n: PAR_PAGE },
+  chercher: { rayon: -1, n: PAR_PAGE, texte: "" },
+  ficheOuverte: null,
+  exemple: false,
+};
 
-// prix.json est publié chaque semaine par le relevé. Sans lui (premier déploiement),
-// on affiche le fichier d'exemple avec un bandeau.
-async function charger() {
-  try {
-    const r = await fetch("prix.json", { cache: "no-cache" });
-    if (r.ok) return { json: await r.json(), exemple: false };
-  } catch (_) {
-    // hors connexion : le service worker a déjà essayé son cache
+// ---- Outils ----
+
+function fcfa(n) {
+  const s = String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return (n < 0 ? "-" : "") + s + " F";
+}
+
+function dateLisible(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "")) return "";
+  const [a, m, j] = iso.split("-").map(Number);
+  const mois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  return `${j} ${mois[m - 1]} ${a}`;
+}
+
+function dateCourte(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "")) return "";
+  const [, m, j] = iso.split("-");
+  return `${j}/${m}`;
+}
+
+function sansAccents(s) {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function slugValide(s) {
+  return typeof s === "string" && /^[a-z0-9-]{1,200}$/.test(s);
+}
+
+function remise(p) {
+  return p.pn > p.p ? Math.round((100 * (p.pn - p.p)) / p.pn) : 0;
+}
+
+function prixUnitaire(p) {
+  const u = String(p.u || "").toLowerCase();
+  const q = Number(p.q);
+  if (!(q > 0)) return "";
+  const parts = { kg: ["kg", 1], g: ["kg", 1000], l: ["L", 1], ml: ["L", 1000], cl: ["L", 100] }[u];
+  if (!parts) return "";
+  const [unite, div] = parts;
+  const qte = q / div;
+  if (!(qte > 0) || qte === 1) return "";
+  return `${fcfa(p.p / qte)} le ${unite}`;
+}
+
+function imageDe(p) {
+  const base = etat.cat && etat.cat.image;
+  if (!p.i || typeof base !== "string" || !base.startsWith(IMAGES)) return "";
+  if (!/^[\w./-]+$/.test(p.i) || p.i.includes("..")) return "";
+  return base + p.i;
+}
+
+function nomRayon(p) {
+  const r = etat.cat.rayons || [];
+  return r[p.r] || "";
+}
+
+function serie(slug) {
+  const s = etat.hist.prix[slug];
+  const dates = etat.hist.dates || [];
+  const points = [];
+  if (Array.isArray(s)) {
+    s.forEach((v, i) => { if (v > 0 && dates[i]) points.push([dates[i], v]); });
   }
-  const r = await fetch("prix.exemple.json");
-  return { json: await r.json(), exemple: true };
+  const p = etat.parSlug.get(slug);
+  if (p && (!points.length || points[points.length - 1][0] !== etat.cat.date)) points.push([etat.cat.date, p.p]);
+  return points;
 }
 
-function dateLongue(iso) {
-  const d = new Date(iso + "T12:00:00");
-  if (isNaN(d)) return iso;
-  return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+// ---- Stockage ----
+
+function lireStockage(cle) {
+  try { return JSON.parse(localStorage.getItem(cle)); } catch { return null; }
+}
+function ecrireStockage(cle, v) {
+  try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* stockage plein ou interdit */ }
 }
 
-function badges(p) {
-  const out = [];
-  if (p.remise) out.push(["promo", `Promo -${p.remise} %`]);
-  if (p.variation < 0) out.push(["baisse", `Baisse de ${fcfa(-p.variation)}`]);
-  if (p.variation > 0) out.push(["hausse", `Hausse de ${fcfa(p.variation)}`]);
-  if (p.plus_bas) out.push(["bas", "Plus bas prix relevé"]);
-  if (p.promo_douteuse) out.push(["doute", "Ancien prix jamais vu"]);
-  return out;
-}
-
-function ligne(p) {
-  const li = document.getElementById("modele-produit").content.firstElementChild.cloneNode(true);
-  const lien = li.querySelector(".nom");
-  lien.textContent = p.nom;
-  if (p.url && p.url.startsWith("https://www.auchan.sn/")) lien.href = p.url;
-  li.querySelector(".actuel").textContent = fcfa(p.prix);
-  li.querySelector(".barre").textContent = p.prix_barre ? fcfa(p.prix_barre) : "";
-  const zone = li.querySelector(".badges");
-  for (const [classe, texte] of badges(p)) {
-    const b = document.createElement("span");
-    b.className = "badge " + classe;
-    b.textContent = texte;
-    zone.append(b);
+function chargerPreferences() {
+  const f = lireStockage(CLE_FAVORIS);
+  if (Array.isArray(f)) f.filter(slugValide).forEach((s) => etat.favoris.add(s));
+  const anciens = lireStockage(CLE_ANCIENS);
+  if (Array.isArray(anciens)) {
+    anciens.forEach((u) => {
+      const m = /\/produit\/([a-z0-9-]+)/.exec(String(u));
+      if (m) etat.favoris.add(m[1]);
+    });
+    try { localStorage.removeItem(CLE_ANCIENS); } catch { /* rien */ }
+    ecrireStockage(CLE_FAVORIS, [...etat.favoris]);
   }
+  const pan = lireStockage(CLE_PANIER);
+  if (pan && typeof pan === "object" && !Array.isArray(pan)) {
+    etat.panier = {};
+    for (const [s, q] of Object.entries(pan)) {
+      if (slugValide(s) && Number.isInteger(q) && q > 0 && q < 1000) etat.panier[s] = q;
+    }
+  }
+}
+
+function lignesPanier() {
+  if (etat.panier) return Object.entries(etat.panier);
+  return (etat.cat.panier || []).map((s) => [s, 1]);
+}
+
+function changerPanier(slug, delta) {
+  const p = Object.fromEntries(lignesPanier());
+  p[slug] = (p[slug] || 0) + delta;
+  if (p[slug] <= 0) delete p[slug];
+  etat.panier = p;
+  ecrireStockage(CLE_PANIER, p);
+}
+
+function basculerFavori(slug) {
+  if (etat.favoris.has(slug)) etat.favoris.delete(slug);
+  else etat.favoris.add(slug);
+  ecrireStockage(CLE_FAVORIS, [...etat.favoris]);
+}
+
+// ---- Dessin ----
+
+function badge(texte, classe) {
+  const b = document.createElement("span");
+  b.className = `badge ${classe}`;
+  b.textContent = texte;
+  return b;
+}
+
+function badges(conteneur, p) {
+  conteneur.replaceChildren();
+  const r = remise(p);
+  if (r > 0) conteneur.append(badge(`-${r} %`, "promo"));
+  if (p.b) conteneur.append(badge("Plus bas prix", "bas"));
+  if (p.v < 0) conteneur.append(badge(`↓ ${fcfa(-p.v)}`, "baisse"));
+  if (p.v > 0) conteneur.append(badge(`↑ ${fcfa(p.v)}`, "hausse"));
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+function el(nom, attrs, texte) {
+  const e = document.createElementNS(SVG, nom);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, String(v));
+  if (texte != null) e.textContent = texte;
+  return e;
+}
+
+// Courbe des prix : dates en abscisse, prix en ordonnée.
+function courbe(points, { l = 320, h = 150, mini = false } = {}) {
+  const svg = el("svg", { viewBox: `0 0 ${l} ${h}`, role: "img" });
+  if (points.length < 2) return svg;
+  const prix = points.map((p) => p[1]);
+  const min = Math.min(...prix), max = Math.max(...prix);
+  const bas = min === max ? min - 1 : min, haut = min === max ? max + 1 : max;
+  const g = mini ? 2 : 48, d = mini ? 2 : 10, hautM = mini ? 3 : 12, basM = mini ? 3 : 22;
+  const x = (i) => g + ((l - g - d) * i) / (points.length - 1);
+  const y = (v) => hautM + ((h - hautM - basM) * (haut - v)) / (haut - bas);
+  const trace = points.map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ");
+  if (!mini) {
+    svg.append(el("line", { class: "axe", x1: g, x2: l - d, y1: y(max), y2: y(max) }));
+    svg.append(el("text", { x: g - 4, y: y(max) + 4, "text-anchor": "end" }, fcfa(max).replace(" F", "")));
+    if (min !== max) {
+      svg.append(el("line", { class: "axe", x1: g, x2: l - d, y1: y(min), y2: y(min) }));
+      svg.append(el("text", { x: g - 4, y: y(min) + 4, "text-anchor": "end" }, fcfa(min).replace(" F", "")));
+    }
+    svg.append(el("text", { x: g, y: h - 4 }, dateCourte(points[0][0])));
+    svg.append(el("text", { x: l - d, y: h - 4, "text-anchor": "end" }, dateCourte(points[points.length - 1][0])));
+  }
+  svg.append(el("polyline", { class: "trait", points: trace }));
+  if (!mini) points.forEach((p, i) => svg.append(el("circle", { class: "point", cx: x(i), cy: y(p[1]), r: 3 })));
+  svg.setAttribute("aria-label", `Prix passé de ${fcfa(points[0][1])} à ${fcfa(points[points.length - 1][1])}`);
+  return svg;
+}
+
+function bouton(texte, label, action) {
+  const b = document.createElement("button");
+  b.textContent = texte;
+  b.setAttribute("aria-label", label);
+  b.addEventListener("click", action);
+  return b;
+}
+
+function ligneProduit(p, options = {}) {
+  const li = $("modele-produit").content.firstElementChild.cloneNode(true);
+  const img = li.querySelector(".vignette");
+  const src = imageDe(p);
+  if (src) img.src = src; else img.classList.add("sans");
+  li.querySelector(".nom").textContent = p.n;
+  li.querySelector(".unite").textContent = prixUnitaire(p);
+  badges(li.querySelector(".badges"), p);
+  li.querySelector(".actuel").textContent = fcfa(p.p);
+  li.querySelector(".barre").textContent = p.pn > p.p ? fcfa(p.pn) : "";
+  li.querySelector(".ouvrir").addEventListener("click", () => ouvrirFiche(p.s));
   const etoile = li.querySelector(".etoile");
-  const actif = suivis.has(cle(p));
-  etoile.textContent = actif ? "★" : "☆";
-  etoile.classList.toggle("active", actif);
-  etoile.setAttribute("aria-pressed", String(actif));
-  etoile.addEventListener("click", () => {
-    suivis.has(cle(p)) ? suivis.delete(cle(p)) : suivis.add(cle(p));
-    localStorage.setItem(CLE_SUIVIS, JSON.stringify([...suivis]));
-    afficher();
-  });
+  const suivi = etat.favoris.has(p.s);
+  etoile.textContent = suivi ? "★" : "☆";
+  etoile.setAttribute("aria-pressed", String(suivi));
+  etoile.setAttribute("aria-label", suivi ? `Ne plus suivre ${p.n}` : `Suivre ${p.n}`);
+  etoile.addEventListener("click", () => { basculerFavori(p.s); dessiner(); });
+
+  if (options.mini) {
+    const pts = serie(p.s);
+    if (pts.length > 1) {
+      const m = document.createElement("div");
+      m.className = "mini";
+      m.append(courbe(pts, { l: 200, h: 28, mini: true }));
+      li.append(m);
+    }
+  }
+  if (options.quantite) {
+    const q = document.createElement("div");
+    q.className = "quantite";
+    const tot = document.createElement("span");
+    tot.className = "ligne-total";
+    tot.textContent = options.quantite > 1 ? `${options.quantite} × ${fcfa(p.p)} = ${fcfa(options.quantite * p.p)}` : "";
+    const out = document.createElement("output");
+    out.textContent = String(options.quantite);
+    q.append(
+      tot,
+      bouton("−", `Un ${p.n} de moins`, () => { changerPanier(p.s, -1); dessiner(); }),
+      out,
+      bouton("+", `Un ${p.n} de plus`, () => { changerPanier(p.s, 1); dessiner(); }),
+    );
+    li.append(q);
+  }
   return li;
 }
 
-function remplir(id, produits, vide) {
-  const ul = document.getElementById(id);
-  ul.replaceChildren();
-  if (!produits.length) {
-    const li = document.createElement("li");
-    li.className = "vide";
-    li.textContent = vide;
-    ul.append(li);
-    return;
+function puces(conteneur, produits, choix, surChoix) {
+  const compte = new Map();
+  produits.forEach((p) => compte.set(p.r, (compte.get(p.r) || 0) + 1));
+  const rayons = [...compte.keys()].sort((a, b) => nomRayon({ r: a }).localeCompare(nomRayon({ r: b }), "fr"));
+  const liste = [[-1, `Tous (${produits.length})`], ...rayons.map((r) => [r, `${nomRayon({ r })} (${compte.get(r)})`])];
+  conteneur.replaceChildren(...liste.map(([r, texte]) => {
+    const b = document.createElement("button");
+    b.className = "puce";
+    b.textContent = texte;
+    b.setAttribute("aria-pressed", String(r === choix));
+    b.addEventListener("click", () => surChoix(r));
+    return b;
+  }));
+}
+
+function remplir(liste, produits, n, plus, options) {
+  liste.replaceChildren(...produits.slice(0, n).map((p) => ligneProduit(p, options)));
+  plus.hidden = produits.length <= n;
+  plus.textContent = `Voir plus (${produits.length - n} de plus)`;
+}
+
+// ---- Vues ----
+
+function vuePromos() {
+  const promos = etat.cat.produits.filter((p) => p.pn > p.p).sort((a, b) => remise(b) - remise(a) || a.n.localeCompare(b.n, "fr"));
+  const st = etat.promos;
+  $("resume-promos").textContent = promos.length
+    ? `${promos.length} produits en promo sur ${etat.cat.produits.length}, les plus grosses remises d'abord.`
+    : "Aucune promo dans ce relevé.";
+  puces($("puces-promos"), promos, st.rayon, (r) => { st.rayon = r; st.n = PAR_PAGE; dessiner(); });
+  const vus = st.rayon < 0 ? promos : promos.filter((p) => p.r === st.rayon);
+  remplir($("liste-promos"), vus, st.n, $("plus-promos"));
+}
+
+function vueFavoris() {
+  const favs = [...etat.favoris].map((s) => etat.parSlug.get(s)).filter(Boolean).sort((a, b) => a.n.localeCompare(b.n, "fr"));
+  $("vide-favoris").hidden = favs.length > 0;
+  $("liste-favoris").replaceChildren(...favs.map((p) => ligneProduit(p, { mini: true })));
+}
+
+function vuePanier() {
+  let total = 0, ecart = 0;
+  const lignes = [];
+  for (const [s, q] of lignesPanier()) {
+    const p = etat.parSlug.get(s);
+    if (!p) continue;
+    total += q * p.p;
+    if (p.v) ecart += q * p.v;
+    lignes.push(ligneProduit(p, { quantite: q }));
   }
-  produits.forEach((p) => ul.append(ligne(p)));
+  $("total").textContent = fcfa(total);
+  const e = $("ecart");
+  e.className = "sous-titre";
+  const prec = etat.cat.precedent;
+  if (prec && ecart !== 0) {
+    e.textContent = `${ecart > 0 ? "+" : ""}${fcfa(ecart)} depuis le ${dateLisible(prec)}`;
+    e.classList.add(ecart > 0 ? "hausse-txt" : "baisse-txt");
+  } else if (prec) {
+    e.textContent = `Même prix que le ${dateLisible(prec)}`;
+  } else {
+    e.textContent = `${lignes.length} produits, prix du ${dateLisible(etat.cat.date)}`;
+  }
+  $("liste-panier").replaceChildren(...lignes);
+  $("panier-base").hidden = !etat.panier;
 }
 
-function afficher() {
-  if (!donnees) return;
-  const { panier, promos } = donnees;
-
-  document.getElementById("date").textContent = "Prix du " + dateLongue(donnees.date);
-  document.getElementById("total").textContent = fcfa(panier.total);
-  const eco = document.getElementById("economie");
-  eco.textContent =
-    panier.economie > 0 ? `${fcfa(panier.economie)} de moins qu'au relevé précédent`
-    : panier.economie < 0 ? `${fcfa(-panier.economie)} de plus qu'au relevé précédent`
-    : `${panier.produits.length} produits`;
-
-  remplir("panier", panier.produits, "Aucun prix relevé cette semaine.");
-
-  const filtre = norme(document.getElementById("recherche").value.trim());
-  remplir("promos", promos.filter((p) => norme(p.nom).includes(filtre)), "Aucune promo trouvée.");
-
-  // Produits suivis : on les retrouve dans le panier ou les promos de cette semaine.
-  const tous = new Map([...panier.produits, ...promos].map((p) => [cle(p), p]));
-  const mes = [...suivis].map((u) => tous.get(u)).filter(Boolean);
-  document.getElementById("mes-produits-bloc").hidden = mes.length === 0;
-  document.getElementById("mon-total").textContent = mes.length ? fcfa(mes.reduce((s, p) => s + p.prix, 0)) : "";
-  remplir("mes-produits", mes, "");
+function vueChercher() {
+  const st = etat.chercher;
+  const mots = sansAccents(st.texte).split(/\s+/).filter(Boolean);
+  let trouves = etat.cat.produits;
+  if (mots.length) trouves = trouves.filter((p) => mots.every((m) => p._n.includes(m)));
+  puces($("puces-chercher"), trouves, st.rayon, (r) => { st.rayon = r; st.n = PAR_PAGE; dessiner(); });
+  const vus = st.rayon < 0 ? trouves : trouves.filter((p) => p.r === st.rayon);
+  $("resume-chercher").textContent = mots.length || st.rayon >= 0
+    ? `${vus.length} produit${vus.length > 1 ? "s" : ""}`
+    : `${etat.cat.produits.length} produits suivis. Touchez un produit pour voir l'évolution de son prix.`;
+  remplir($("liste-chercher"), vus, st.n, $("plus-chercher"));
 }
 
-function bandeau(texte) {
-  const b = document.getElementById("bandeau");
-  b.textContent = texte;
-  b.hidden = !texte;
+function dessiner() {
+  if (!etat.cat) return;
+  document.querySelectorAll(".vue").forEach((v) => { v.hidden = v.dataset.vue !== etat.vue; });
+  document.querySelectorAll(".onglets a").forEach((a) => {
+    if (a.dataset.onglet === etat.vue) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  ({ promos: vuePromos, favoris: vueFavoris, panier: vuePanier, chercher: vueChercher })[etat.vue]();
+  if (etat.ficheOuverte) remplirFiche(etat.ficheOuverte);
 }
 
-function etatConnexion(exemple) {
-  if (exemple) bandeau("Données d'exemple : le premier relevé n'est pas encore publié.");
-  else if (!navigator.onLine) bandeau("Hors connexion : prix du dernier relevé enregistré.");
-  else bandeau("");
+// ---- Fiche produit ----
+
+function remplirFiche(slug) {
+  const p = etat.parSlug.get(slug);
+  if (!p) return;
+  $("fiche-nom").textContent = p.n;
+  $("fiche-rayon").textContent = nomRayon(p);
+  const img = $("fiche-image");
+  const src = imageDe(p);
+  img.hidden = !src;
+  if (src) img.src = src; else img.removeAttribute("src");
+  $("fiche-prix").textContent = fcfa(p.p);
+  $("fiche-barre").textContent = p.pn > p.p ? fcfa(p.pn) : "";
+  badges($("fiche-badges"), p);
+  const details = [];
+  const pu = prixUnitaire(p);
+  if (pu) details.push(pu);
+  if (p.pn > p.p && p.f) details.push(`Promo jusqu'au ${dateLisible(p.f)}`);
+  $("fiche-details").textContent = details.join(" · ");
+
+  const pts = serie(slug);
+  const zone = $("fiche-courbe");
+  if (pts.length > 1) {
+    zone.replaceChildren(courbe(pts));
+    const prix = pts.map((x) => x[1]);
+    $("fiche-legende").textContent = `${pts.length} relevés depuis le ${dateLisible(pts[0][0])} · plus bas ${fcfa(Math.min(...prix))} · plus haut ${fcfa(Math.max(...prix))}`;
+  } else {
+    zone.replaceChildren();
+    $("fiche-legende").textContent = "La courbe des prix apparaîtra après le prochain relevé du samedi.";
+  }
+  $("fiche-suivre").textContent = etat.favoris.has(slug) ? "★ Suivi" : "☆ Suivre ce produit";
+  const q = Object.fromEntries(lignesPanier())[slug] || 0;
+  $("fiche-panier").textContent = q ? `Dans le panier (${q}) · ajouter 1` : "Ajouter au panier";
+  const lien = $("fiche-lien");
+  lien.href = `https://www.auchan.sn/produit/${slug}`;
+}
+
+function ouvrirFiche(slug) {
+  if (!etat.parSlug.has(slug)) return;
+  const dejaOuverte = !!etat.ficheOuverte;
+  etat.ficheOuverte = slug;
+  remplirFiche(slug);
+  $("fiche").hidden = false;
+  $("voile").hidden = false;
+  document.body.style.overflow = "hidden";
+  if (!dejaOuverte) history.pushState({ fiche: true }, "");
+  $("fermer").focus();
+}
+
+function fermerFiche(depuisHistorique) {
+  if (!etat.ficheOuverte) return;
+  etat.ficheOuverte = null;
+  $("fiche").hidden = true;
+  $("voile").hidden = true;
+  document.body.style.overflow = "";
+  if (!depuisHistorique && history.state && history.state.fiche) history.back();
+}
+
+// ---- Démarrage ----
+
+function choisirVue() {
+  const v = location.hash.replace("#", "");
+  etat.vue = ["promos", "favoris", "panier", "chercher"].includes(v) ? v : "promos";
+}
+
+async function lireJSON(nom) {
+  const r = await fetch(nom, { cache: "no-cache" });
+  if (!r.ok) throw new Error(`${nom} : ${r.status}`);
+  return r.json();
+}
+
+function catalogueValide(c) {
+  return c && typeof c.date === "string" && Array.isArray(c.produits) && Array.isArray(c.rayons);
+}
+
+function preparer(cat) {
+  cat.produits = cat.produits.filter((p) => p && slugValide(p.s) && typeof p.n === "string" && Number.isFinite(p.p) && p.p > 0);
+  cat.produits.forEach((p) => { p._n = sansAccents(p.n); etat.parSlug.set(p.s, p); });
+  etat.cat = cat;
 }
 
 async function demarrer() {
-  try {
-    const { json, exemple } = await charger();
-    donnees = json;
-    afficher();
-    etatConnexion(exemple);
-    window.addEventListener("online", () => etatConnexion(exemple));
-    window.addEventListener("offline", () => etatConnexion(exemple));
-  } catch (e) {
-    document.getElementById("date").textContent = "Prix indisponibles";
-    bandeau("Impossible de charger les prix. Ouvrez l'application une fois avec une connexion.");
+  chargerPreferences();
+  choisirVue();
+  let cat = null;
+  try { cat = await lireJSON("catalogue.json"); } catch { /* pas encore publié, ou hors ligne sans copie */ }
+  if (!catalogueValide(cat)) {
+    try { cat = await lireJSON("catalogue.exemple.json"); etat.exemple = true; } catch { cat = null; }
   }
+  if (!catalogueValide(cat)) {
+    $("date").textContent = "Pas de prix disponibles pour l'instant.";
+    return;
+  }
+  preparer(cat);
+  $("date").textContent = `${cat.produits.length} produits · prix du ${dateLisible(cat.date)}`;
+  const bandeau = $("bandeau");
+  if (etat.exemple) { bandeau.textContent = "Données d'exemple : les vrais prix arrivent après le premier relevé."; bandeau.hidden = false; }
+  else if (!navigator.onLine) { bandeau.textContent = `Hors connexion : prix du ${dateLisible(cat.date)}.`; bandeau.hidden = false; }
+  dessiner();
+
+  try {
+    const h = await lireJSON(etat.exemple ? "historique.exemple.json" : "historique.json");
+    if (h && Array.isArray(h.dates) && h.prix && typeof h.prix === "object") { etat.hist = h; dessiner(); }
+  } catch { /* les courbes attendront */ }
 }
 
-document.getElementById("recherche").addEventListener("input", afficher);
-
-// Bouton « Installer » quand Android le propose.
-let invite = null;
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  invite = e;
-  document.getElementById("installer").hidden = false;
+window.addEventListener("hashchange", () => { choisirVue(); dessiner(); window.scrollTo(0, 0); });
+window.addEventListener("popstate", () => { if (etat.ficheOuverte) fermerFiche(true); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerFiche(false); });
+$("fermer").addEventListener("click", () => fermerFiche(false));
+$("voile").addEventListener("click", () => fermerFiche(false));
+$("fiche-suivre").addEventListener("click", () => { basculerFavori(etat.ficheOuverte); dessiner(); });
+$("fiche-panier").addEventListener("click", () => { changerPanier(etat.ficheOuverte, 1); dessiner(); });
+$("plus-promos").addEventListener("click", () => { etat.promos.n += PAR_PAGE; dessiner(); });
+$("plus-chercher").addEventListener("click", () => { etat.chercher.n += PAR_PAGE; dessiner(); });
+$("ajouter-panier").addEventListener("click", () => { location.hash = "#chercher"; setTimeout(() => $("recherche").focus(), 50); });
+$("panier-base").addEventListener("click", () => {
+  etat.panier = null;
+  try { localStorage.removeItem(CLE_PANIER); } catch { /* rien */ }
+  dessiner();
 });
-document.getElementById("installer").addEventListener("click", async () => {
-  if (!invite) return;
-  invite.prompt();
-  await invite.userChoice;
-  invite = null;
-  document.getElementById("installer").hidden = true;
+let attente;
+$("recherche").addEventListener("input", (e) => {
+  clearTimeout(attente);
+  attente = setTimeout(() => { etat.chercher.texte = e.target.value; etat.chercher.n = PAR_PAGE; dessiner(); }, 150);
 });
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js");
-}
+let invitation = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); invitation = e; $("installer").hidden = false; });
+$("installer").addEventListener("click", async () => {
+  if (!invitation) return;
+  invitation.prompt();
+  await invitation.userChoice;
+  invitation = null;
+  $("installer").hidden = true;
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
 demarrer();

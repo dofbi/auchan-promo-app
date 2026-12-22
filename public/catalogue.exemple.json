@@ -1,0 +1,119 @@
+{
+ "date": "2026-12-22",
+ "precedent": "2026-12-15",
+ "source": "exemple",
+ "nb": 10,
+ "nb_promos": 3,
+ "image": "https://s3.auchan.sn/auchan-prod-public/products/",
+ "rayons": [
+  "Entretien de la maison",
+  "Epicerie Salée",
+  "Epicerie Sucrée",
+  "Hygiène & Beauté"
+ ],
+ "panier": [
+  "dieg-bou-diar-double-concentre-de-tomates-pot-400-g-10023684",
+  "huile-arachide-niani-plus-5l-10029005",
+  "lait-en-poudr-nido-sachet-370g-10021255",
+  "madar-savon-antiseptique-classique-150g-12016995",
+  "maggi-tablette-fort-60x10g-10007868",
+  "riz-brise-royal-umbrella-25kg-10007287",
+  "sel-fin-iode-yema-500g-10033559",
+  "spaghetti-maman-500g-10007443",
+  "sucre-morceaux-az-challenge-1kg-10032522"
+ ],
+ "produits": [
+  {
+   "s": "dieg-bou-diar-double-concentre-de-tomates-pot-400-g-10023684",
+   "n": "Dieg Bou Diar double concentré de tomates 400 g",
+   "p": 1150,
+   "r": 1,
+   "u": "G",
+   "q": 400,
+   "v": -50,
+   "b": true
+  },
+  {
+   "s": "huile-arachide-niani-plus-5l-10029005",
+   "n": "Huile d'arachide Niani Plus 5 L",
+   "p": 8900,
+   "r": 1,
+   "pn": 9900,
+   "f": "2026-12-31",
+   "u": "L",
+   "q": 5,
+   "v": -1000,
+   "b": true
+  },
+  {
+   "s": "lait-en-poudr-nido-sachet-370g-10021255",
+   "n": "Lait en poudre Nido sachet 370 g",
+   "p": 2900,
+   "r": 2,
+   "u": "G",
+   "q": 370
+  },
+  {
+   "s": "madar-savon-antiseptique-classique-150g-12016995",
+   "n": "Madar savon antiseptique classique 150 g",
+   "p": 450,
+   "r": 3,
+   "u": "G",
+   "q": 150
+  },
+  {
+   "s": "maggi-tablette-fort-60x10g-10007868",
+   "n": "Maggi tablette fort 60 x 10 g",
+   "p": 1500,
+   "r": 1
+  },
+  {
+   "s": "riz-brise-royal-umbrella-25kg-10007287",
+   "n": "Riz brisé Royal Umbrella 25 kg",
+   "p": 13500,
+   "r": 1,
+   "u": "Kg",
+   "q": 25
+  },
+  {
+   "s": "sel-fin-iode-yema-500g-10033559",
+   "n": "Sel fin iodé Yema 500 g",
+   "p": 250,
+   "r": 1,
+   "u": "G",
+   "q": 500
+  },
+  {
+   "s": "spaghetti-maman-500g-10007443",
+   "n": "Spaghetti Maman 500 g",
+   "p": 450,
+   "r": 1,
+   "pn": 550,
+   "f": "2026-12-28",
+   "u": "G",
+   "q": 500,
+   "v": -100,
+   "b": true
+  },
+  {
+   "s": "sucre-morceaux-az-challenge-1kg-10032522",
+   "n": "Sucre en morceaux AZ Challenge 1 kg",
+   "p": 950,
+   "r": 2,
+   "u": "Kg",
+   "q": 1
+  },
+  {
+   "s": "javel-exemple-1l",
+   "n": "Eau de Javel (exemple) 1 L",
+   "p": 600,
+   "r": 0,
+   "pn": 800,
+   "f": "2026-12-31",
+   "u": "L",
+   "q": 1,
+   "v": -200,
+   "b": true
+  }
+ ]
+}

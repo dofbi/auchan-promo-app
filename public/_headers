@@ -1,4 +1,9 @@
-/prix.json
+/catalogue.json
+  Cache-Control: no-cache
+/historique.json
   Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

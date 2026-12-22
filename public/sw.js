@@ -1,19 +1,21 @@
 // Service worker : l'application s'ouvre sans connexion.
 // - fichiers de l'application : cache d'abord ;
-// - prix.json : réseau d'abord, puis le dernier prix.json enregistré.
-const VERSION = "v1";
+// - catalogue.json et historique.json : réseau d'abord, puis la dernière copie enregistrée.
+const VERSION = "v2";
 const COQUILLE = `coquille-${VERSION}`;
-const PRIX = "prix";
+const DONNEES = "donnees";
 const FICHIERS = [
   "./",
   "index.html",
   "style.css",
   "app.js",
   "manifest.webmanifest",
-  "prix.exemple.json",
+  "catalogue.exemple.json",
+  "historique.exemple.json",
   "icons/icon-192.png",
   "icons/icon-512.png",
 ];
+const FRAIS = ["catalogue.json", "historique.json"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(COQUILLE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
@@ -22,7 +24,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((cles) => Promise.all(cles.filter((k) => k !== COQUILLE && k !== PRIX).map((k) => caches.delete(k))))
+      .then((cles) => Promise.all(cles.filter((k) => k !== COQUILLE && k !== DONNEES).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -31,17 +33,18 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
 
-  if (url.pathname.endsWith("/prix.json")) {
+  const nom = url.pathname.split("/").pop();
+  if (FRAIS.includes(nom)) {
     e.respondWith(
       fetch(e.request)
         .then((r) => {
           if (r.ok) {
             const copie = r.clone();
-            caches.open(PRIX).then((c) => c.put("prix.json", copie));
+            caches.open(DONNEES).then((c) => c.put(nom, copie));
           }
           return r;
         })
-        .catch(() => caches.open(PRIX).then((c) => c.match("prix.json")).then((r) => r || Response.error()))
+        .catch(() => caches.open(DONNEES).then((c) => c.match(nom)).then((r) => r || Response.error()))
     );
     return;
   }
