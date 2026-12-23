@@ -2,7 +2,7 @@
 // - fichiers de l'application : cache d'abord ;
 // - catalogue.json et historique.json : réseau d'abord, puis la dernière copie enregistrée ;
 // - photos réduites des produits : gardées sur le téléphone, téléchargées une seule fois.
-const VERSION = "v9";
+const VERSION = "v10";
 const COQUILLE = `coquille-${VERSION}`;
 const DONNEES = "donnees";
 const IMAGES = "images";
@@ -34,7 +34,7 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (e.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   if (url.pathname === "/.netlify/images") {
     e.respondWith(
@@ -71,6 +71,33 @@ self.addEventListener("fetch", (e) => {
   }
 
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
+});
+
+// Alertes de prix : afficher la notification, puis ouvrir l'appli sur le bon produit.
+self.addEventListener("push", (e) => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch { m = {}; }
+  const titre = typeof m.titre === "string" && m.titre ? m.titre.slice(0, 120) : "Bon plan Auchan.sn";
+  const texte = typeof m.texte === "string" ? m.texte.slice(0, 300) : "Les prix de la semaine sont là.";
+  const url = typeof m.url === "string" && (m.url === "/" || /^\/[^/\\]/.test(m.url)) ? m.url : "/";
+  e.waitUntil(self.registration.showNotification(titre, {
+    body: texte, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "alerte-prix", data: { url },
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  e.waitUntil((async () => {
+    const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const f of fenetres) {
+      if (new URL(f.url).origin === self.location.origin && "navigate" in f) {
+        await f.focus();
+        return f.navigate(url);
+      }
+    }
+    return self.clients.openWindow(url);
+  })());
 });
 
 // Garde les MAX_IMAGES photos les plus récentes.

@@ -167,3 +167,21 @@ body.charge main { min-height: 100vh; }
 .besoin { font-weight: 600; font-size: .85rem; color: var(--doux); margin: 10px 4px 0; list-style: none; }
 .badge.psy { background: #fff3cd; color: #8a5a00; }
 .alerte { background: #fff3cd; color: #6b4600; border-radius: 12px; padding: 10px 12px; font-size: .85rem; margin: 12px 0; }
+
+/* Inviter, alertes de prix */
+.entete-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.petit { padding: 7px 12px; font-size: .82rem; text-decoration: none; white-space: nowrap; }
+.alertes-favoris { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .88rem; }
+.alertes-favoris p { margin: 0; flex: 1 1 200px; }
+.offre {
+  position: fixed; left: 12px; right: 12px; z-index: 11; max-width: 616px; margin: 0 auto;
+  bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 10px);
+  box-shadow: 0 6px 24px rgba(0,0,0,.22);
+}
+.offre p { margin: 0; }
+.offre .actions { margin: 10px 0 0; }
+.seuil { margin: 12px 0 0; font-size: .9rem; }
+.seuil label { display: block; margin-bottom: 4px; }
+.seuil-champ { display: inline-flex; align-items: center; gap: 6px; }
+.seuil input { width: 8em; padding: 8px 10px; border: 1px solid var(--ligne); border-radius: 10px; font: inherit; background: var(--fond); color: var(--texte); }
+.seuil .sous-titre { margin-top: 4px; }

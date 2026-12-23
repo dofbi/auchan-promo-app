@@ -51,3 +51,11 @@ puis ouvrir http://localhost:8000.
 `partage.png` (1200 × 630) est l'image qui s'affiche quand on partage le lien sur WhatsApp, Facebook ou X.
 Le relevé la refait chaque samedi avec les chiffres de la semaine (nombre de promos, 3 plus grosses remises,
 panier famille du mois) ; celle du dépôt n'est qu'une image de secours sans chiffres.
+
+## Alertes de prix et invitation
+
+- Après le premier favori, l'appli propose d'être prévenu quand un prix baisse. Dans la fiche d'un favori, on peut fixer un prix sous lequel être prévenu. L'onglet Favoris permet d'activer ou d'arrêter les alertes.
+- Sur iPhone, les notifications ne marchent que si l'appli est ajoutée à l'écran d'accueil (iOS 16.4 ou plus) ; l'appli l'explique.
+- Le serveur : `netlify/functions/alertes.mjs` (inscription) et `netlify/functions/envoi-alertes.mjs` (envoi après chaque relevé), règles dans `netlify/lib/alertes.mjs`.
+- Tests : `node --test netlify/lib/alertes.test.mjs` et `node --experimental-test-module-mocks --test netlify/lib/fonctions.test.mjs`.
+- « Inviter un proche » ouvre WhatsApp avec un message court et le lien du site.

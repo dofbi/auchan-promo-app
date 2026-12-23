@@ -1,6 +1,6 @@
 // Bon plan Auchan : promos, favoris, panier et recherche, même sans connexion.
 // Les données viennent de catalogue.json et historique.json, écrits chaque semaine par le relevé.
-// Tout le texte passe par textContent ; les liens ne vont que vers www.auchan.sn.
+// Tout le texte passe par textContent ; les liens ne vont que vers www.auchan.sn et WhatsApp (Inviter un proche).
 "use strict";
 
 const PAR_PAGE = 40;
@@ -8,6 +8,9 @@ const CLE_FAVORIS = "favoris";
 const CLE_ANCIENS = "produits-suivis"; // version 1 : liste d'adresses
 const CLE_PANIER = "panier";
 const CLE_CHOIX = "choix-panier"; // mien, petite ou grande
+const CLE_SEUILS = "seuils"; // prix sous lequel prévenir, par produit
+const CLE_OFFRE = "offre-alertes"; // réponse à la proposition d'alertes
+const CLE_ENVOYE = "alertes-envoye"; // ce qui a été envoyé au serveur, pour ne pas le renvoyer
 const IMAGES = "https://s3.auchan.sn/";
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +19,7 @@ const etat = {
   hist: { dates: [], prix: {} },
   parSlug: new Map(),
   favoris: new Set(),
+  seuils: {},
   panier: null, // null = panier de base
   choixPanier: "mien",
   vue: "promos",
@@ -209,6 +213,10 @@ function chargerPreferences() {
     try { localStorage.removeItem(CLE_ANCIENS); } catch { /* rien */ }
     ecrireStockage(CLE_FAVORIS, [...etat.favoris]);
   }
+  const se = lireStockage(CLE_SEUILS);
+  if (se && typeof se === "object" && !Array.isArray(se)) {
+    for (const [s, v] of Object.entries(se)) if (slugValide(s) && Number.isInteger(v) && v > 0 && v <= 1e7) etat.seuils[s] = v;
+  }
   const pan = lireStockage(CLE_PANIER);
   if (pan && typeof pan === "object" && !Array.isArray(pan)) {
     etat.panier = {};
@@ -237,9 +245,12 @@ function changerPanier(slug, delta) {
 }
 
 function basculerFavori(slug) {
-  if (etat.favoris.has(slug)) etat.favoris.delete(slug);
-  else etat.favoris.add(slug);
+  const ajout = !etat.favoris.has(slug);
+  if (ajout) etat.favoris.add(slug);
+  else { etat.favoris.delete(slug); delete etat.seuils[slug]; ecrireStockage(CLE_SEUILS, etat.seuils); }
   ecrireStockage(CLE_FAVORIS, [...etat.favoris]);
+  synchroniserAlertes();
+  if (ajout) proposerAlertes();
 }
 
 // ---- Dessin ----
@@ -419,6 +430,7 @@ function vueFavoris() {
   chargerHistorique();
   const favs = [...etat.favoris].map((s) => etat.parSlug.get(s)).filter(Boolean).sort((a, b) => a.n.localeCompare(b.n, "fr"));
   $("vide-favoris").hidden = favs.length > 0;
+  vueAlertes();
   $("liste-favoris").replaceChildren(...favs.map((p) => ligneProduit(p, { mini: true })));
 }
 
@@ -661,6 +673,9 @@ function remplirFiche(slug) {
   $("fiche-alternatives").hidden = alts.length === 0;
   $("fiche-alt-liste").replaceChildren(...alts.map((a) => ligneAlternative(a, p, null)));
   $("fiche-suivre").textContent = etat.favoris.has(slug) ? "★ Suivi" : "☆ Suivre ce produit";
+  $("fiche-seuil").hidden = !etat.favoris.has(slug);
+  if (document.activeElement !== $("seuil-prix")) $("seuil-prix").value = etat.seuils[slug] || "";
+  $("seuil-note").textContent = noteSeuil(slug);
   const q = Object.fromEntries(lignesPanier())[slug] || 0;
   $("fiche-panier").textContent = q ? `Dans le panier (${q}) · ajouter 1` : "Ajouter au panier";
   const lien = $("fiche-lien");
@@ -687,6 +702,147 @@ function fermerFiche(depuisHistorique) {
   $("voile").hidden = true;
   document.body.style.overflow = "";
   if (!depuisHistorique && history.state && history.state.fiche) history.back();
+}
+
+// ---- Alertes de prix (notifications) ----
+// L'appli demande la permission seulement après un premier favori, et seulement sur un geste de l'utilisateur.
+// Le serveur garde l'adresse d'envoi du téléphone, les favoris et les seuils ; rien d'autre.
+
+const alertes = {
+  ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1),
+  actives: false,
+  message: "",
+};
+const surEcranAccueil = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+const pushPossible = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !(alertes.ios && !surEcranAccueil());
+
+function octets(b64) {
+  const t = (b64 + "===".slice((b64.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+}
+
+async function abonnementActuel() {
+  if (!pushPossible() || Notification.permission !== "granted") return null;
+  try { return await (await navigator.serviceWorker.ready).pushManager.getSubscription(); } catch { return null; }
+}
+
+function donneesAlertes() {
+  const favoris = [...etat.favoris];
+  const seuils = {};
+  favoris.forEach((s) => { if (etat.seuils[s]) seuils[s] = etat.seuils[s]; });
+  return { favoris, seuils };
+}
+
+async function envoyerAlertes(sub, forcer) {
+  const d = donneesAlertes();
+  const empreinte = JSON.stringify([sub.endpoint, d]);
+  const avant = lireStockage(CLE_ENVOYE);
+  if (!forcer && avant && avant.e === empreinte && Date.now() - avant.t < 7 * 864e5) return true;
+  const r = await fetch("/api/alertes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ abonnement: sub.toJSON(), ...d }) });
+  if (!r.ok) return false;
+  ecrireStockage(CLE_ENVOYE, { e: empreinte, t: Date.now() });
+  return true;
+}
+
+let synchro;
+function synchroniserAlertes() {
+  if (!alertes.actives) return;
+  clearTimeout(synchro);
+  synchro = setTimeout(async () => {
+    const sub = await abonnementActuel();
+    if (sub) envoyerAlertes(sub).catch(() => {});
+  }, 1200);
+}
+
+async function activerAlertes() {
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") { ecrireStockage(CLE_OFFRE, "non"); return "refus"; }
+    const r = await fetch("/api/alertes", { cache: "no-store" });
+    if (!r.ok) return "pas-pret";
+    const { cle } = await r.json();
+    if (typeof cle !== "string" || !cle) return "pas-pret";
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(cle) });
+    if (!(await envoyerAlertes(sub, true))) return "pas-pret";
+    alertes.actives = true;
+    ecrireStockage(CLE_OFFRE, "oui");
+    return "ok";
+  } catch {
+    return "pas-pret";
+  }
+}
+
+async function arreterAlertes() {
+  const sub = await abonnementActuel();
+  if (sub) {
+    fetch("/api/alertes", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ abonnement: { endpoint: sub.endpoint } }) }).catch(() => {});
+    await sub.unsubscribe().catch(() => {});
+  }
+  alertes.actives = false;
+  ecrireStockage(CLE_OFFRE, "non");
+  try { localStorage.removeItem(CLE_ENVOYE); } catch { /* rien */ }
+}
+
+const MESSAGES_ALERTES = {
+  ok: "C'est fait : une notification de bienvenue arrive pour confirmer.",
+  refus: "Les notifications sont refusées pour ce site. Vous pouvez les autoriser dans les réglages du navigateur.",
+  "pas-pret": "Les alertes ne marchent pas pour l'instant. Réessayez un peu plus tard.",
+};
+
+function proposerAlertes() {
+  const choix = lireStockage(CLE_OFFRE);
+  if (alertes.actives || choix === "oui" || choix === "non" || choix === "ios") return;
+  if (typeof choix === "string" && choix.startsWith("plus-tard:") && Date.now() - Number(choix.slice(10)) < 14 * 864e5) return;
+  const ios = !pushPossible();
+  if (ios && !(alertes.ios && !surEcranAccueil())) return; // navigateur sans notifications : on ne propose rien
+  if (!ios && Notification.permission === "denied") return;
+  $("offre-texte").textContent = ios
+    ? "Pour être prévenu quand le prix d'un favori baisse, ajoutez l'appli à l'écran d'accueil : touchez Partager, puis « Sur l'écran d'accueil »."
+    : "Voulez-vous être prévenu quand le prix d'un de vos favoris baisse ? Une notification après le relevé du samedi, seulement s'il y a du nouveau.";
+  $("offre-oui").textContent = ios ? "Compris" : "Oui, me prévenir";
+  $("offre-oui").dataset.ios = ios ? "1" : "";
+  $("offre-non").hidden = ios;
+  $("offre-alertes").hidden = false;
+}
+
+function vueAlertes() {
+  const boite = $("etat-alertes");
+  const bouton = $("etat-alertes-bouton");
+  let texte = "";
+  let action = "";
+  if (alertes.actives) {
+    texte = "Alertes de prix activées : on vous prévient après le relevé du samedi si un favori baisse, ou passe sous le prix que vous avez fixé dans sa fiche.";
+    action = "Arrêter les alertes";
+  } else if (pushPossible()) {
+    if (Notification.permission === "denied") texte = MESSAGES_ALERTES.refus;
+    else { texte = "Être prévenu quand le prix d'un de vos favoris baisse ?"; action = "Activer les alertes"; }
+  } else if (alertes.ios) {
+    texte = "Pour recevoir les alertes de prix sur iPhone, ajoutez l'appli à l'écran d'accueil (Partager, puis « Sur l'écran d'accueil »), puis ouvrez-la depuis l'icône.";
+  }
+  if (alertes.message && alertes.message !== texte) texte = alertes.message + " " + texte;
+  boite.hidden = !texte;
+  $("etat-alertes-texte").textContent = texte.trim();
+  bouton.hidden = !action;
+  bouton.textContent = action;
+}
+
+function noteSeuil(slug) {
+  const v = etat.seuils[slug];
+  if (v) return alertes.actives ? `On vous prévient si le prix passe sous ${fcfa(v)}.` : "Activez les alertes dans l'onglet Favoris pour être prévenu.";
+  return alertes.actives ? "Sans prix fixé, on vous prévient à chaque baisse." : "";
+}
+
+function changerSeuil() {
+  const slug = etat.ficheOuverte;
+  if (!slug) return;
+  const v = Math.round(Number($("seuil-prix").value));
+  if (Number.isFinite(v) && v > 0 && v <= 1e7) etat.seuils[slug] = v;
+  else { delete etat.seuils[slug]; $("seuil-prix").value = ""; }
+  ecrireStockage(CLE_SEUILS, etat.seuils);
+  $("seuil-note").textContent = noteSeuil(slug);
+  synchroniserAlertes();
 }
 
 // ---- Démarrage ----
@@ -741,6 +897,18 @@ async function demarrer() {
   dessiner();
   document.body.classList.remove("charge");
 
+  // Ouverture depuis une notification : /?produit=…
+  const produit = new URLSearchParams(location.search).get("produit");
+  if (produit) {
+    history.replaceState(null, "", location.pathname + location.hash);
+    if (etat.parSlug.has(produit)) ouvrirFiche(produit);
+  }
+  abonnementActuel().then((sub) => {
+    alertes.actives = !!sub;
+    if (sub) envoyerAlertes(sub).catch(() => {});
+    if (etat.vue === "favoris" || etat.ficheOuverte) dessiner();
+  });
+
   // L'historique (courbes) n'est utile que pour les favoris et la fiche : on le lit quand le téléphone est libre.
   const plusTard = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
   plusTard(() => chargerHistorique());
@@ -767,6 +935,20 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerFich
 $("fermer").addEventListener("click", () => fermerFiche(false));
 $("voile").addEventListener("click", () => fermerFiche(false));
 $("fiche-suivre").addEventListener("click", () => { basculerFavori(etat.ficheOuverte); dessiner(); });
+$("seuil-prix").addEventListener("change", changerSeuil);
+$("offre-oui").addEventListener("click", async () => {
+  $("offre-alertes").hidden = true;
+  if ($("offre-oui").dataset.ios) { ecrireStockage(CLE_OFFRE, "ios"); return; }
+  const res = await activerAlertes();
+  alertes.message = MESSAGES_ALERTES[res] || "";
+  dessiner();
+});
+$("offre-non").addEventListener("click", () => { $("offre-alertes").hidden = true; ecrireStockage(CLE_OFFRE, "plus-tard:" + Date.now()); });
+$("etat-alertes-bouton").addEventListener("click", async () => {
+  if (alertes.actives) { await arreterAlertes(); alertes.message = "Alertes arrêtées."; }
+  else alertes.message = MESSAGES_ALERTES[await activerAlertes()] || "";
+  dessiner();
+});
 $("fiche-panier").addEventListener("click", () => { changerPanier(etat.ficheOuverte, 1); dessiner(); });
 $("plus-promos").addEventListener("click", () => { etat.promos.n += PAR_PAGE; dessiner(); });
 $("plus-chercher").addEventListener("click", () => { etat.chercher.n += PAR_PAGE; dessiner(); });

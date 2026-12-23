@@ -32,7 +32,10 @@
       <h1 id="titre">Bon plan Auchan<span class="sn">.sn</span></h1>
       <p id="date" class="sous-titre">Chargement…</p>
     </div>
-    <button id="installer" class="bouton-clair" hidden>Installer</button>
+    <div class="entete-actions">
+      <a id="inviter" class="bouton-clair petit" href="https://wa.me/?text=Je%20regarde%20les%20promos%20d%27Auchan.sn%20ici%20%3A%20les%20prix%20de%20la%20semaine%2C%20le%20panier%20du%20mois%20et%20des%20produits%20moins%20chers.%20C%27est%20gratuit%20et%20%C3%A7a%20marche%20m%C3%AAme%20sans%20connexion.%20https%3A%2F%2Fbonplan-auchan.netlify.app" target="_blank" rel="noopener noreferrer">Inviter un proche</a>
+      <button id="installer" class="bouton-clair petit" hidden>Installer</button>
+    </div>
   </header>
 
   <p id="bandeau" class="bandeau" hidden></p>
@@ -47,6 +50,10 @@
 
     <section id="vue-favoris" class="vue" data-vue="favoris" hidden>
       <p class="resume">Vos produits suivis, avec l'évolution de leur prix.</p>
+      <div id="etat-alertes" class="carte alertes-favoris" hidden>
+        <p id="etat-alertes-texte"></p>
+        <button id="etat-alertes-bouton" class="bouton-discret petit" hidden></button>
+      </div>
       <ul id="liste-favoris" class="liste"></ul>
       <p id="vide-favoris" class="vide" hidden>Touchez ☆ sur un produit pour le suivre ici.</p>
     </section>
@@ -89,6 +96,14 @@
     <a href="#chercher" data-onglet="chercher"><span class="ico" aria-hidden="true">⌕</span>Chercher</a>
   </nav>
 
+  <div id="offre-alertes" class="offre carte" role="dialog" aria-labelledby="offre-texte" hidden>
+    <p id="offre-texte"></p>
+    <div class="actions">
+      <button id="offre-oui" class="bouton">Oui, me prévenir</button>
+      <button id="offre-non" class="bouton-discret">Plus tard</button>
+    </div>
+  </div>
+
   <div id="voile" class="voile" hidden></div>
   <section id="fiche" class="fiche" role="dialog" aria-modal="true" aria-labelledby="fiche-nom" hidden>
     <button id="fermer" class="fermer" aria-label="Fermer">×</button>
@@ -108,6 +123,11 @@
     <div id="fiche-alternatives" class="alternatives" hidden>
       <h3>Du même type, moins cher</h3>
       <ul id="fiche-alt-liste" class="alt-liste"></ul>
+    </div>
+    <div id="fiche-seuil" class="seuil" hidden>
+      <label for="seuil-prix">Me prévenir si le prix passe sous</label>
+      <span class="seuil-champ"><input id="seuil-prix" type="number" inputmode="numeric" min="1" step="1" placeholder="prix"> F</span>
+      <p id="seuil-note" class="sous-titre"></p>
     </div>
     <div class="actions">
       <button id="fiche-suivre" class="bouton"></button>
