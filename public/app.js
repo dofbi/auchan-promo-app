@@ -58,13 +58,16 @@ function sansAccents(s) {
 
 // Auchan écrit beaucoup de noms en majuscules : on les remet en minuscules, avec des unités lisibles.
 const UNITES = { kg: "kg", g: "g", gr: "g", grs: "g", mg: "mg", ml: "ml", cl: "cl", dl: "dl", l: "L", lt: "L", ltr: "L", litre: "L", litres: "L" };
+const SIGLES = new Set(["UHT", "VIP", "XL", "XXL", "PET", "BBQ", "3D"]);
 function nomLisible(n) {
-  const lettres = n.match(/\p{L}/gu) || [];
+  let s = String(n).replace(/\s+/g, " ").trim();
+  const lettres = s.match(/\p{L}/gu) || [];
   const maj = lettres.filter((c) => c !== c.toLowerCase()).length;
-  if (lettres.length < 3 || maj / lettres.length < 0.6) return n;
-  let s = n.toLowerCase().replace(/\s+/g, " ").trim();
-  s = s.replace(/(\d)\s*x\s*(\d)/g, "$1 x $2");
-  s = s.replace(/(\d)\s*(kg|grs|gr|g|mg|ml|cl|dl|litres|litre|ltr|lt|l)(?![\p{L}])/gu, (m, d, u) => `${d} ${UNITES[u]}`);
+  if (lettres.length >= 3 && maj / lettres.length >= 0.6) s = s.toLowerCase();
+  // mots encore en capitales (3 lettres et plus) : en minuscules, sauf les sigles connus
+  else s = s.replace(/\p{Lu}{3,}(?![\p{Ll}])/gu, (m) => (SIGLES.has(m) ? m : m.toLowerCase()));
+  s = s.replace(/(\d)\s*x\s*(\d)/gi, "$1 x $2");
+  s = s.replace(/(\d)\s*(kg|grs|gr|g|mg|ml|cl|dl|litres|litre|ltr|lt|l)(?![\p{L}])/giu, (m, d, u) => `${d} ${UNITES[u.toLowerCase()]}`);
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
@@ -987,8 +990,9 @@ function preparer(cat) {
   cat.produits = cat.produits.filter((p) => p && slugValide(p.s) && typeof p.n === "string" && Number.isFinite(p.p) && p.p > 0);
   const nbSous = Array.isArray(cat.sous) ? cat.sous.length : 0;
   cat.produits.forEach((p) => {
-    p.n = nomLisible(p.n);
-    p._n = sansAccents(p.n);
+    const brut = p.n;
+    p.n = nomLisible(brut);
+    p._n = brut === p.n ? sansAccents(p.n) : `${sansAccents(p.n)} ${sansAccents(brut)}`;
     p._mots = motsDe(p.n);
     if (!(Number.isInteger(p.sr) && p.sr >= 1 && p.sr <= nbSous)) delete p.sr;
     etat.parSlug.set(p.s, p);
