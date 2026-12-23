@@ -1,0 +1,112 @@
+// « Demande à ton IA » : questions toutes faites, puis ChatGPT ou Perplexity s'ouvrent avec le message
+// déjà écrit ; pour Claude, Meta AI ou une autre IA, le message est copié.
+// Utilisé par l'appli (volet) et par la page /ia/. Rien n'est envoyé par Bon plan : c'est l'IA qui lit /ia/.
+(function () {
+  "use strict";
+  const SITE = "https://bonplan-auchan.netlify.app";
+  const QUESTIONS = [
+    { id: "fete", titre: "Menu de fête pour 7 personnes", texte: "Propose-moi un menu de fête pour 7 personnes (entrée, plat, dessert et boissons), avec la liste des courses." },
+    { id: "gouter", titre: "Goûter pas cher pour les enfants", texte: "Propose-moi 5 idées de goûters pas chers pour les enfants, avec ce qu'il faut acheter." },
+    { id: "mois", titre: "Panier du mois à moins de 50 000 F", texte: "Fais-moi la liste des courses du mois pour une famille, pour moins de 50 000 F au total." },
+  ];
+
+  function message(demande) {
+    const d = String(demande || "").replace(/\s+/g, " ").trim().slice(0, 600) || QUESTIONS[0].texte;
+    return `Lis les prix Auchan Sénégal de cette semaine sur ${SITE}/ia/ et ouvre les pages des rayons dont tu as besoin.\n\n` +
+      `Ma demande : ${d}\n\n` +
+      `Pour chaque produit, donne son nom exact et son prix en F CFA, puis le total. Utilise seulement les prix de ces pages, sans en inventer.`;
+  }
+
+  function liens(msg) {
+    const q = encodeURIComponent(msg);
+    return { chatgpt: `https://chatgpt.com/?q=${q}`, perplexity: `https://www.perplexity.ai/?q=${q}` };
+  }
+
+  async function copier(texte) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(texte); return true; }
+    } catch { /* on essaie l'autre façon */ }
+    const zone = document.createElement("textarea");
+    zone.value = texte;
+    zone.setAttribute("readonly", "");
+    zone.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+    document.body.appendChild(zone);
+    zone.select();
+    zone.setSelectionRange(0, texte.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    zone.remove();
+    return ok;
+  }
+
+  const el = (tag, attrs = {}, texte) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (texte != null) e.textContent = texte;
+    return e;
+  };
+
+  // Construit le bloc dans `conteneur`. `annoncer(texte)` affiche un message court (toast).
+  function monter(conteneur, annoncer) {
+    if (!conteneur || conteneur.dataset.monte) return;
+    conteneur.dataset.monte = "1";
+    const puces = el("div", { class: "puces ia-questions", role: "group", "aria-label": "Questions toutes faites" });
+    const champ = el("textarea", { id: `${conteneur.id}-demande`, class: "ia-demande", rows: "3", maxlength: "600", placeholder: "Écris ta question ici", "aria-label": "Ta demande" });
+    const etiquette = el("label", { class: "etiquette", for: champ.id }, "Ta demande");
+    const gpt = el("a", { class: "bouton large ia-chatgpt", target: "_blank", rel: "noopener noreferrer" }, "Ouvrir ChatGPT");
+    const perp = el("a", { class: "bouton-discret large ia-perplexity", target: "_blank", rel: "noopener noreferrer" }, "Ouvrir Perplexity");
+    const copie = el("button", { type: "button", class: "bouton-discret large ia-copier" }, "Copier pour Claude, Meta AI ou autre");
+    const actions = el("div", { class: "ia-actions" });
+    actions.append(gpt, perp, copie);
+
+    const boutons = [];
+    const choisir = (id) => {
+      for (const b of boutons) b.setAttribute("aria-pressed", String(b.dataset.id === id));
+      const q = QUESTIONS.find((x) => x.id === id);
+      champ.value = q ? q.texte : "";
+      majLiens();
+      if (!q) champ.focus();
+    };
+    for (const q of [...QUESTIONS, { id: "libre", titre: "Ma question" }]) {
+      const b = el("button", { type: "button", class: "puce", "data-id": q.id, "aria-pressed": "false" }, q.titre);
+      b.addEventListener("click", () => choisir(q.id));
+      boutons.push(b);
+      puces.append(b);
+    }
+    function majLiens() {
+      const l = liens(message(champ.value));
+      gpt.href = l.chatgpt;
+      perp.href = l.perplexity;
+    }
+    champ.addEventListener("input", () => {
+      const q = QUESTIONS.find((x) => x.texte === champ.value);
+      for (const b of boutons) b.setAttribute("aria-pressed", String(b.dataset.id === (q ? q.id : "libre")));
+      majLiens();
+    });
+    copie.addEventListener("click", async () => {
+      const ok = await copier(message(champ.value));
+      if (annoncer) annoncer(ok ? "Message copié. Ouvre Claude, Meta AI ou ton IA, puis colle-le." : "La copie n'a pas marché. Appuie longtemps sur ta demande pour la copier.");
+    });
+    conteneur.append(puces, etiquette, champ, actions);
+    choisir(QUESTIONS[0].id);
+  }
+
+  window.DemandeIA = { SITE, QUESTIONS, message, liens, copier, monter };
+
+  // Page /ia/ : le bloc se monte tout seul.
+  const surPage = () => {
+    const c = document.getElementById("demande-ia");
+    if (!c) return;
+    let minuteur;
+    monter(c, (texte) => {
+      const t = document.getElementById("toast");
+      if (!t) return;
+      t.textContent = texte;
+      t.hidden = false;
+      clearTimeout(minuteur);
+      minuteur = setTimeout(() => { t.hidden = true; }, 6000);
+    });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", surPage);
+  else surPage();
+})();

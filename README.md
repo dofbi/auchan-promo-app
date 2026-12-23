@@ -34,6 +34,18 @@ Pour mettre en ligne une nouvelle version de l'appli sans attendre samedi : dans
 « Run workflow » avec la case « appli seulement ».
 Tant qu'il n'y en a pas, l'application montre `catalogue.exemple.json` avec un bandeau « Données d'exemple ».
 
+## Demande à ton IA
+- Dans Promos et Panier, une carte « Demande à ton IA » ouvre un volet : questions toutes faites (menu de fête,
+  goûter, panier du mois) ou question libre ; ChatGPT et Perplexity s'ouvrent avec le message déjà écrit,
+  pour Claude, Meta AI ou une autre IA le message est copié. Le bloc est dans `public/demande-ia.js`.
+- La page `/ia/` (« Connecte ton IA à Bon plan ») est le lien à partager : le même bloc, et pour les IA la liste des pages.
+- `scripts/ia.mjs` écrit à chaque mise en ligne, depuis `catalogue.json` : `llms.txt`, `ia/index.html`,
+  `ia/promos.md`, `ia/paniers.md`, `ia/rayons/*.md` (un long rayon est coupé par sous-rayon) et `ia/prix.csv`.
+  Seulement les prix de la semaine, rien de l'historique. Tests : `node --test scripts/ia.test.mjs`.
+- Ce sont des fichiers statiques : le CDN de Netlify les garde jusqu'à la mise en ligne suivante,
+  le navigateur ou l'IA une heure (`_headers`), compressés par Netlify.
+- Pour les agents (Claude Code, opencode…) : `AGENTS.md` et `skills/bon-plan-auchan/SKILL.md`.
+
 ## Essayer en local
 ```
 cd public && python3 -m http.server 8000

@@ -24,6 +24,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
   <link rel="preload" href="catalogue.json" as="fetch" crossorigin>
+  <script src="demande-ia.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body class="charge">
@@ -44,6 +45,7 @@
         <div id="puces-promos" class="puces" role="group" aria-label="Rayons"></div>
       </div>
       <div class="titre-vue"><h2 id="resume-promos">Chargement des promos…</h2><span id="ordre-promos" class="sous-titre"></span></div>
+      <button id="ia-promos" class="carte carte-ia ouvrir-ia" type="button"><span class="ia-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><span class="ia-texte"><strong>Demande à ton IA</strong><span>Un menu, un goûter, des courses, avec les prix de la semaine</span></span><svg class="ia-fleche" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
       <ul id="liste-promos" class="liste"></ul>
       <button id="plus-promos" class="plus" hidden>Voir plus</button>
     </section>
@@ -72,6 +74,7 @@
         <button id="panier-base" class="bouton-discret">Revenir au panier de base</button>
         <button id="copier-famille" class="bouton" hidden>Copier dans mon panier</button>
       </div>
+      <button id="ia-panier" class="carte carte-ia ouvrir-ia" type="button"><span class="ia-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><span class="ia-texte"><strong>Demande à ton IA</strong><span>Ton IA fait ta liste de courses avec ces prix</span></span><svg class="ia-fleche" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
       <p id="note-panier" class="note">Le total, c'est le prix du jour de chaque produit multiplié par sa quantité. Le panier de base contient 9 produits courants, 1 de chaque ; changez les quantités, ajoutez vos produits, ou remplacez-en un par un produit du même type moins cher.</p>
       <p id="note-famille" class="note" hidden>Les besoins d'un mois pour un foyer sénégalais, en quantités estimées. Pour chaque besoin, on garde tout le mois le produit le moins cher sur son prix normal, pas sur une promo qui peut finir dans la semaine. Chaque samedi, on signale à côté le produit du même besoin qui revient moins cher grâce à une promo. « Copier dans mon panier » prend le moins cher de la semaine ; vous pouvez ensuite changer les quantités.</p>
     </section>
@@ -161,6 +164,14 @@
       <button id="fiche-suivre" class="rond-etoile" aria-pressed="false">☆</button>
     </div>
     <a id="fiche-lien" class="lien" target="_blank" rel="noopener noreferrer">Voir sur auchan.sn</a>
+  </section>
+
+  <section id="ia" class="fiche fiche-ia" role="dialog" aria-modal="true" aria-labelledby="ia-titre" hidden>
+    <button id="ia-fermer" class="fermer" aria-label="Fermer">×</button>
+    <h2 id="ia-titre">Demande à ton IA</h2>
+    <p class="sous-titre">Ton IA lit les prix Auchan de cette semaine et te répond avec chaque prix et le total.</p>
+    <div id="ia-contenu" class="demande-ia"></div>
+    <a class="lien" href="/ia/" target="_blank" rel="noopener">Comment ça marche</a>
   </section>
 
   <template id="modele-produit">

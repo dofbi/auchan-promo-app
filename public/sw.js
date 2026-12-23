@@ -2,7 +2,7 @@
 // - fichiers de l'application : cache d'abord ;
 // - catalogue.json et historique.json : réseau d'abord, puis la dernière copie enregistrée ;
 // - photos réduites des produits : gardées sur le téléphone, téléchargées une seule fois.
-const VERSION = "v12";
+const VERSION = "v13";
 const COQUILLE = `coquille-${VERSION}`;
 const DONNEES = "donnees";
 const IMAGES = "images";
@@ -12,6 +12,7 @@ const FICHIERS = [
   "index.html",
   "style.css",
   "app.js",
+  "demande-ia.js",
   "manifest.webmanifest",
   "catalogue.exemple.json",
   "historique.exemple.json",

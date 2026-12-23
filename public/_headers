@@ -10,3 +10,21 @@
 
 /partage.png
   Cache-Control: public, max-age=3600
+
+# Pages des prix pour les IA (générées à chaque mise en ligne par scripts/ia.mjs).
+# Le CDN de Netlify les garde jusqu'à la mise en ligne suivante ; le navigateur ou l'IA, une heure.
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+/ia/*
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+/ia/rayons/*
+  Content-Type: text/markdown; charset=utf-8
+/ia/promos.md
+  Content-Type: text/markdown; charset=utf-8
+/ia/paniers.md
+  Content-Type: text/markdown; charset=utf-8
+/ia/prix.csv
+  Content-Type: text/csv; charset=utf-8

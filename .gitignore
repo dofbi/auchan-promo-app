@@ -1,2 +1,4 @@
 node_modules/
 .netlify/
+public/ia/
+public/llms.txt

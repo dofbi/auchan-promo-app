@@ -29,6 +29,7 @@ const etat = {
   chercher: { rayon: -1, n: PAR_PAGE, texte: "", tranche: 0, promo: false },
   altOuvertes: new Set(),
   ficheOuverte: null,
+  iaOuverte: false,
   exemple: false,
 };
 
@@ -838,6 +839,35 @@ function fermerFiche(depuisHistorique) {
   if (!depuisHistorique && history.state && history.state.fiche) history.back();
 }
 
+// ---- Demande à ton IA (volet ; le bloc vient de demande-ia.js, partagé avec la page /ia/) ----
+function ouvrirIA() {
+  if (!window.DemandeIA || etat.iaOuverte) return;
+  window.DemandeIA.monter($("ia-contenu"), toast);
+  etat.iaOuverte = true;
+  $("ia").hidden = false;
+  $("voile").hidden = false;
+  document.body.style.overflow = "hidden";
+  $("ia").scrollTop = 0;
+  history.pushState({ ia: true }, "");
+  rangerBas();
+  $("ia-fermer").focus();
+}
+
+function fermerIA(depuisHistorique) {
+  if (!etat.iaOuverte) return;
+  etat.iaOuverte = false;
+  $("ia").hidden = true;
+  $("voile").hidden = true;
+  document.body.style.overflow = "";
+  rangerBas();
+  if (!depuisHistorique && history.state && history.state.ia) history.back();
+}
+
+function fermerVolets(depuisHistorique) {
+  fermerFiche(depuisHistorique);
+  fermerIA(depuisHistorique);
+}
+
 // Ligne « Me prévenir si le prix baisse » de la fiche.
 function boiteAlerte(slug, fav) {
   const iosSansIcone = alertes.ios && !surEcranAccueil();
@@ -1065,10 +1095,12 @@ function chargerHistorique() {
 }
 
 window.addEventListener("hashchange", () => { choisirVue(); dessiner(); window.scrollTo(0, 0); });
-window.addEventListener("popstate", () => { if (etat.ficheOuverte) fermerFiche(true); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerFiche(false); });
+window.addEventListener("popstate", () => fermerVolets(true));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerVolets(false); });
 $("fermer").addEventListener("click", () => fermerFiche(false));
-$("voile").addEventListener("click", () => fermerFiche(false));
+$("ia-fermer").addEventListener("click", () => fermerIA(false));
+$("voile").addEventListener("click", () => fermerVolets(false));
+for (const b of document.querySelectorAll(".ouvrir-ia")) b.addEventListener("click", ouvrirIA);
 $("fiche-suivre").addEventListener("click", () => { basculerFavori(etat.ficheOuverte); dessiner(); });
 $("fiche-alertes").addEventListener("click", async () => {
   const slug = etat.ficheOuverte;
@@ -1168,7 +1200,7 @@ function cacherRappel() {
 function rangerBas() {
   const offre = $("offre-alertes");
   const rappel = $("installer-bandeau");
-  const fiche = !!etat.ficheOuverte;
+  const fiche = !!etat.ficheOuverte || !!etat.iaOuverte;
   const barre = !$("barre-panier").hidden;
   offre.classList.toggle("en-attente", fiche);
   rappel.classList.toggle("en-attente", fiche || barre || !offre.hidden);
