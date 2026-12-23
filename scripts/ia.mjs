@@ -126,6 +126,7 @@ function sections(liste) {
     if (!parSous.has(k)) parSous.set(k, []);
     parSous.get(k).push(p);
   }
+  if (parSous.size < 2) return `\n${liste.map(ligne).join("\n")}\n`;
   let t = "";
   for (const [s, ps] of parSous) t += `\n## ${s}\n\n${ps.map(ligne).join("\n")}\n`;
   return t;
@@ -147,7 +148,8 @@ export function construire(cat) {
   for (const [r, liste] of rayons) {
     const f = unique(nomFichier(r));
     const entree = { rayon: r, n: liste.length, promos: liste.filter((p) => p.pn).length, url: `${SITE}/ia/rayons/${f}.md`, sous: [] };
-    if (liste.length <= MAX_PAR_PAGE) {
+    const nbSous = new Set(liste.map((p) => p.sous || "")).size;
+    if (liste.length <= MAX_PAR_PAGE || nbSous < 2) { // sans sous-rayons connus, couper n'aiderait pas à trouver un produit
       fichiers.set(`ia/rayons/${f}.md`, entete(`Rayon ${r}`, c, liste.length) + sections(liste));
     } else {
       const parSous = new Map();

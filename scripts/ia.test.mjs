@@ -49,6 +49,16 @@ test("un long rayon est coupé par sous-rayon", () => {
   for (const k of sous) assert.ok(idx.includes(`/${k}`), k);
 });
 
+test("un long rayon sans sous-rayons reste sur une page", () => {
+  const c = copie();
+  c.produits = c.produits.filter((p) => p.r !== 3);
+  for (let i = 0; i < 400; i++) c.produits.push({ s: `savon-${i}`, n: `Savon ${i} 100 g`, p: 300 + i, r: 3 });
+  const f = construire(c);
+  const page = f.get("ia/rayons/hygiene-beaute.md");
+  assert.ok(!/coupé/.test(page) && !/## /.test(page));
+  assert.equal((page.match(/^- Savon/gm) || []).length, 400);
+});
+
 test("noms dangereux neutralisés, produits invalides ignorés", () => {
   const c = copie();
   c.produits.push({ s: "piege-1", n: "<script>alert(1)</script> | x", p: 100, r: 0 });
