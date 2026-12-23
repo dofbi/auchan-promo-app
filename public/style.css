@@ -216,6 +216,35 @@ body.charge main { min-height: 100vh; }
 .titre-vue { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 4px 4px 8px; }
 .titre-vue h2 { margin: 0; font-size: 1.15rem; }
 
+/* Outils collés sous l'en-tête : recherche, rayons, filtres */
+.outils {
+  position: -webkit-sticky; position: sticky; top: var(--haut, 64px); z-index: 4;
+  background: var(--fond); margin: -12px -12px 6px; padding: 12px 12px 2px;
+  box-shadow: 0 6px 8px -8px rgba(0,0,0,.25);
+}
+.outils .champ { margin-bottom: 10px; }
+.outils .segments { margin-bottom: 10px; }
+.recherche-ligne { display: flex; gap: 8px; align-items: stretch; }
+.recherche-ligne .champ { flex: 1; min-width: 0; }
+.carre-promo {
+  flex-shrink: 0; width: 56px; height: 50px; border: 2px solid var(--ligne); border-radius: 14px;
+  background: var(--carte); color: var(--vert); display: grid; place-items: center; align-content: center; gap: 0;
+  font-size: .68rem; font-weight: 700; cursor: pointer; padding: 0;
+}
+.carre-promo[aria-pressed="true"] { background: var(--vert); border-color: var(--vert); color: #fff; }
+.puces-rayons { display: contents; }
+.puce { min-height: 36px; display: inline-flex; align-items: center; cursor: pointer; }
+.puce-choix { position: relative; gap: 4px; font-weight: 600; }
+.puce-choix.actif { background: var(--vert); border-color: var(--vert); color: #fff; }
+.puce-choix select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.separateur { flex: 0 0 1px; align-self: stretch; margin: 4px 0; background: var(--ligne); }
+.voir-plus { margin: 6px 0 0; min-height: 36px; font-size: .88rem; }
+.toast {
+  position: fixed; left: 12px; right: 12px; z-index: 30; max-width: 600px; margin: 0 auto;
+  bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 12px);
+  padding: 12px 16px; border-radius: 14px; background: #1c1c1c; color: #fff; font-size: .9rem;
+  box-shadow: 0 6px 20px rgba(0,0,0,.3);
+}
 .filtres { display: flex; gap: 8px; margin: 0 0 4px; }
 .filtre { flex: 1 1 0; min-width: 0; position: relative; }
 .filtre select, .filtre-bouton {
@@ -280,12 +309,10 @@ body.avec-barre { padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom) 
 .jauge { height: 10px; background: var(--fond); border-radius: 5px; overflow: hidden; }
 .jauge span { display: block; height: 100%; background: var(--ligne); border-radius: 5px; }
 .jauge span.jour { background: var(--vert); }
-.seuil { background: var(--fond); border-radius: 14px; padding: 12px; }
-.seuil-tete { display: flex; align-items: center; gap: 8px; color: var(--vert); }
-.seuil-tete strong { flex: 1; color: var(--texte); font-size: .95rem; }
+.seuil { background: var(--fond); border-radius: 14px; padding: 8px 8px 8px 12px; display: flex; align-items: center; gap: 8px; color: var(--vert); min-height: 52px; }
+.seuil svg { flex-shrink: 0; }
+.seuil strong { flex: 1; min-width: 0; color: var(--texte); font-size: .92rem; }
 .etat-actif { font-weight: 700; color: var(--vert); font-size: .85rem; }
-.seuil label { margin: 10px 0 4px; color: var(--doux); }
-.seuil input { font-size: 16px; background: var(--carte); height: 44px; }
 .seuil [hidden] { display: none; }
 .fiche .actions { flex-wrap: nowrap; align-items: center; }
 .large { flex: 1; min-height: 48px; font-weight: 700; }

@@ -443,14 +443,41 @@ function puces(conteneur, produits, choix, surChoix) {
   produits.forEach((p) => compte.set(p.r, (compte.get(p.r) || 0) + 1));
   const rayons = [...compte.keys()].sort((a, b) => nomRayon({ r: a }).localeCompare(nomRayon({ r: b }), "fr"));
   const liste = [[-1, `Tous (${produits.length})`], ...rayons.map((r) => [r, `${nomRayon({ r })} (${compte.get(r)})`])];
+  const defile = conteneur.closest(".puces") || conteneur;
+  const gauche = defile.scrollLeft;
   conteneur.replaceChildren(...liste.map(([r, texte]) => {
     const b = document.createElement("button");
     b.className = "puce";
     b.textContent = texte;
     b.setAttribute("aria-pressed", String(r === choix));
-    b.addEventListener("click", () => surChoix(r));
+    b.addEventListener("click", () => { surChoix(r); remonterListe(conteneur); });
     return b;
   }));
+  defile.scrollLeft = gauche;
+}
+
+// Après un changement de filtre, on remonte au début de la liste, juste sous la barre collante.
+function remonterListe(depuis) {
+  const outils = depuis.closest(".outils");
+  if (!outils) return;
+  const vue = outils.parentElement;
+  const haut = vue.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--haut")) || 0) - 12;
+  if (window.scrollY > haut) window.scrollTo(0, Math.max(0, haut));
+}
+
+// Hauteur de l'en-tête vert, pour coller les outils de chaque page juste dessous.
+function mesurerEntete() {
+  const h = document.querySelector(".entete").getBoundingClientRect().height;
+  if (h) document.documentElement.style.setProperty("--haut", `${Math.round(h)}px`);
+}
+
+let minuteurToast;
+function toast(texte) {
+  const t = $("toast");
+  t.textContent = texte;
+  t.hidden = !texte;
+  clearTimeout(minuteurToast);
+  if (texte) minuteurToast = setTimeout(() => { t.hidden = true; }, 6000);
 }
 
 function remplir(liste, produits, n, plus, options) {
@@ -697,15 +724,12 @@ function vueChercher() {
     trouves = trouves.filter((p) => p.p > bas && p.p <= haut).sort((a, b) => a.p - b.p || a.n.localeCompare(b.n, "fr"));
   }
   const prix = $("choix-prix");
-  prix.replaceChildren(...TRANCHES.map(([libelle], i) => new Option(i ? `Prix : ${libelle}` : "Prix : tous", String(i))));
+  if (!prix.options.length) prix.replaceChildren(...TRANCHES.map(([libelle], i) => new Option(libelle, String(i))));
   prix.value = String(st.tranche);
-  const compte = new Map();
-  trouves.forEach((p) => compte.set(p.r, (compte.get(p.r) || 0) + 1));
-  if (st.rayon >= 0 && !compte.has(st.rayon)) st.rayon = -1;
-  const rayons = [...compte.keys()].sort((a, b) => nomRayon({ r: a }).localeCompare(nomRayon({ r: b }), "fr"));
-  const ray = $("choix-rayon");
-  ray.replaceChildren(new Option("Rayon : tous", "-1"), ...rayons.map((r) => new Option(`${nomRayon({ r })} (${compte.get(r)})`, String(r))));
-  ray.value = String(st.rayon);
+  $("puce-prix-texte").textContent = st.tranche > 0 ? TRANCHES[st.tranche][0] : "Prix";
+  $("puce-prix").classList.toggle("actif", st.tranche > 0);
+  if (st.rayon >= 0 && !trouves.some((p) => p.r === st.rayon)) st.rayon = -1;
+  puces($("puces-chercher"), trouves, st.rayon, (r) => { st.rayon = r; st.n = PAR_PAGE; dessiner(); });
   $("seulement-promos").setAttribute("aria-pressed", String(st.promo));
   const vus = st.rayon < 0 ? trouves : trouves.filter((p) => p.r === st.rayon);
   $("resume-chercher").textContent = mots.length || st.rayon >= 0 || st.tranche > 0 || st.promo
@@ -725,6 +749,7 @@ function dessiner() {
   const barre = $("barre-panier");
   barre.hidden = etat.vue !== "panier" || barre.dataset.vide === "1";
   document.body.classList.toggle("avec-barre", !barre.hidden);
+  mesurerEntete();
   if (etat.ficheOuverte) remplirFiche(etat.ficheOuverte);
   rangerBas();
 }
@@ -769,7 +794,11 @@ function remplirFiche(slug) {
   }
   const alts = alternatives(p, 5);
   $("fiche-alternatives").hidden = alts.length === 0;
-  $("fiche-alt-liste").replaceChildren(...alts.map((a) => ligneAlternative(a, p, null)));
+  const montres = etat.altTout ? alts : alts.slice(0, 2);
+  $("fiche-alt-liste").replaceChildren(...montres.map((a) => ligneAlternative(a, p, null)));
+  const plusAlt = $("fiche-alt-plus");
+  plusAlt.hidden = montres.length === alts.length;
+  plusAlt.textContent = `Voir ${alts.length - montres.length} autre${alts.length - montres.length > 1 ? "s" : ""}`;
   const fav = etat.favoris.has(slug);
   const etoile = $("fiche-suivre");
   etoile.textContent = fav ? "★" : "☆";
@@ -785,12 +814,14 @@ function remplirFiche(slug) {
 function ouvrirFiche(slug) {
   if (!etat.parSlug.has(slug)) return;
   const dejaOuverte = !!etat.ficheOuverte;
+  if (etat.ficheOuverte !== slug) etat.altTout = false;
   etat.ficheOuverte = slug;
   chargerHistorique();
   remplirFiche(slug);
   $("fiche").hidden = false;
   $("voile").hidden = false;
   document.body.style.overflow = "hidden";
+  $("fiche").scrollTop = 0;
   if (!dejaOuverte) history.pushState({ fiche: true }, "");
   rangerBas();
   $("fermer").focus();
@@ -807,7 +838,7 @@ function fermerFiche(depuisHistorique) {
   if (!depuisHistorique && history.state && history.state.fiche) history.back();
 }
 
-// Boîte « Me prévenir si le prix baisse » de la fiche.
+// Ligne « Me prévenir si le prix baisse » de la fiche.
 function boiteAlerte(slug, fav) {
   const iosSansIcone = alertes.ios && !surEcranAccueil();
   const possible = pushPossible() && Notification.permission !== "denied";
@@ -816,14 +847,8 @@ function boiteAlerte(slug, fav) {
   if (boite.hidden) return;
   const actif = fav && alertes.actives;
   $("fiche-alertes-etat").hidden = !actif;
-  $("fiche-alertes").hidden = actif || !possible;
-  $("fiche-alertes").textContent = "Activer";
-  $("fiche-alertes-ios").hidden = !iosSansIcone;
-  const avecSeuil = fav && (alertes.actives || possible);
-  boite.querySelector("label").hidden = !avecSeuil;
-  boite.querySelector(".seuil-champ").hidden = !avecSeuil;
-  if (document.activeElement !== $("seuil-prix")) $("seuil-prix").value = etat.seuils[slug] || "";
-  $("seuil-note").textContent = alertes.message || noteSeuil(slug);
+  $("fiche-alertes").hidden = actif;
+  $("fiche-alertes-texte").textContent = actif ? "Prévenu si le prix baisse" : "Me prévenir si le prix baisse";
 }
 
 // ---- Alertes de prix (notifications) ----
@@ -952,23 +977,6 @@ function vueAlertes() {
   bouton.textContent = action;
 }
 
-function noteSeuil(slug) {
-  const v = etat.seuils[slug];
-  if (v) return alertes.actives ? `On vous prévient si le prix passe sous ${fcfa(v)}.` : "Touchez Activer pour être prévenu.";
-  return alertes.actives ? "Sans prix fixé, on vous prévient à chaque baisse." : "";
-}
-
-function changerSeuil() {
-  const slug = etat.ficheOuverte;
-  if (!slug) return;
-  const v = Math.round(Number($("seuil-prix").value));
-  if (Number.isFinite(v) && v > 0 && v <= 1e7) etat.seuils[slug] = v;
-  else { delete etat.seuils[slug]; $("seuil-prix").value = ""; }
-  ecrireStockage(CLE_SEUILS, etat.seuils);
-  $("seuil-note").textContent = noteSeuil(slug);
-  synchroniserAlertes();
-}
-
 // ---- Démarrage ----
 
 function choisirVue() {
@@ -1065,14 +1073,17 @@ $("fiche-suivre").addEventListener("click", () => { basculerFavori(etat.ficheOuv
 $("fiche-alertes").addEventListener("click", async () => {
   const slug = etat.ficheOuverte;
   if (!slug) return;
+  if (alertes.ios && !surEcranAccueil()) {
+    toast("Sur iPhone, ajoutez d'abord l'appli à l'écran d'accueil : Partager, puis « Sur l'écran d'accueil ».");
+    return;
+  }
   if (!etat.favoris.has(slug)) basculerFavori(slug);
   if (!alertes.actives) {
     const res = await activerAlertes();
-    alertes.message = res === "ok" ? `C'est fait : on vous prévient si le prix baisse. ${MESSAGES_ALERTES.ok}` : MESSAGES_ALERTES[res] || "";
+    toast(res === "ok" ? "C'est fait : on vous prévient si le prix baisse." : MESSAGES_ALERTES[res] || "");
   } else synchroniserAlertes();
   dessiner();
 });
-$("seuil-prix").addEventListener("change", changerSeuil);
 $("offre-oui").addEventListener("click", async () => {
   $("offre-alertes").hidden = true;
   rangerBas();
@@ -1098,9 +1109,10 @@ $("panier-base").addEventListener("click", () => {
 });
 $("copier-famille").addEventListener("click", copierFamille);
 let attente;
-$("choix-prix").addEventListener("change", (e) => { const st = etat.chercher; st.tranche = Number(e.target.value) || 0; st.n = PAR_PAGE; dessiner(); });
-$("choix-rayon").addEventListener("change", (e) => { const st = etat.chercher; st.rayon = Number(e.target.value); st.n = PAR_PAGE; dessiner(); });
-$("seulement-promos").addEventListener("click", () => { const st = etat.chercher; st.promo = !st.promo; st.n = PAR_PAGE; dessiner(); });
+$("choix-prix").addEventListener("change", (e) => { const st = etat.chercher; st.tranche = Number(e.target.value) || 0; st.n = PAR_PAGE; dessiner(); remonterListe(e.target); });
+$("seulement-promos").addEventListener("click", (e) => { const st = etat.chercher; st.promo = !st.promo; st.n = PAR_PAGE; dessiner(); remonterListe(e.currentTarget); });
+$("fiche-alt-plus").addEventListener("click", () => { etat.altTout = true; remplirFiche(etat.ficheOuverte); });
+window.addEventListener("resize", mesurerEntete);
 $("vers-chercher").addEventListener("click", (e) => {
   e.preventDefault();
   location.hash = "#chercher";

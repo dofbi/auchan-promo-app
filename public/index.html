@@ -39,9 +39,11 @@
 
   <main>
     <section id="vue-promos" class="vue" data-vue="promos">
-      <a href="#chercher" id="vers-chercher" class="champ faux"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span id="vers-chercher-texte">Chercher un produit</span></a>
+      <div class="outils">
+        <a href="#chercher" id="vers-chercher" class="champ faux"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span id="vers-chercher-texte">Chercher un produit</span></a>
+        <div id="puces-promos" class="puces" role="group" aria-label="Rayons"></div>
+      </div>
       <div class="titre-vue"><h2 id="resume-promos">Chargement des promos…</h2><span id="ordre-promos" class="sous-titre"></span></div>
-      <div id="puces-promos" class="puces" role="group" aria-label="Rayons"></div>
       <ul id="liste-promos" class="liste"></ul>
       <button id="plus-promos" class="plus" hidden>Voir plus</button>
     </section>
@@ -57,7 +59,7 @@
     </section>
 
     <section id="vue-panier" class="vue" data-vue="panier" hidden>
-      <div id="choix-panier" class="segments" role="group" aria-label="Quel panier"></div>
+      <div class="outils"><div id="choix-panier" class="segments" role="group" aria-label="Quel panier"></div></div>
       <div class="carte total">
         <p id="titre-panier" class="etiquette">Mon panier</p>
         <p id="ecart" class="sous-titre"></p>
@@ -75,11 +77,16 @@
     </section>
 
     <section id="vue-chercher" class="vue" data-vue="chercher" hidden>
-      <label class="champ"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="recherche" type="search" placeholder="Chercher parmi tous les produits" aria-label="Chercher un produit" autocomplete="off" enterkeyhint="search"></label>
-      <div class="filtres">
-        <label class="filtre"><span class="cache">Prix</span><select id="choix-prix" aria-label="Prix"></select></label>
-        <label class="filtre"><span class="cache">Rayon</span><select id="choix-rayon" aria-label="Rayon"></select></label>
-        <button id="seulement-promos" class="filtre-bouton" aria-pressed="false">En promo</button>
+      <div class="outils">
+        <div class="recherche-ligne">
+          <label class="champ"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="recherche" type="search" placeholder="Chercher un produit" aria-label="Chercher un produit" autocomplete="off" enterkeyhint="search"></label>
+          <button id="seulement-promos" class="carre-promo" aria-pressed="false" aria-label="Seulement les promos" title="Seulement les promos"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 12V4h8l9 9-8 8z"/><path d="M14.5 10.5l-5 5"/><circle cx="9.8" cy="10.8" r=".9"/><circle cx="14.2" cy="15.2" r=".9"/></svg><span>Promo</span></button>
+        </div>
+        <div class="puces" id="filtres-chercher">
+          <label id="puce-prix" class="puce puce-choix"><span id="puce-prix-texte">Prix</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg><select id="choix-prix" aria-label="Prix"></select></label>
+          <span class="separateur" aria-hidden="true"></span>
+          <div id="puces-chercher" class="puces-rayons" role="group" aria-label="Rayons"></div>
+        </div>
       </div>
       <p id="resume-chercher" class="resume"></p>
       <ul id="liste-chercher" class="liste"></ul>
@@ -116,6 +123,8 @@
     </div>
   </div>
 
+  <p id="toast" class="toast" role="status" hidden></p>
+
   <div id="voile" class="voile" hidden></div>
   <section id="fiche" class="fiche" role="dialog" aria-modal="true" aria-labelledby="fiche-nom" hidden>
     <button id="fermer" class="fermer" aria-label="Fermer">×</button>
@@ -139,18 +148,13 @@
     <div id="fiche-alternatives" class="alternatives" hidden>
       <h3>Du même type, moins cher</h3>
       <ul id="fiche-alt-liste" class="alt-liste"></ul>
+      <button id="fiche-alt-plus" class="voir-alt voir-plus" hidden></button>
     </div>
     <div id="fiche-seuil" class="seuil" hidden>
-      <div class="seuil-tete">
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
-        <strong>Me prévenir si le prix baisse</strong>
-        <button id="fiche-alertes" class="bouton petit" hidden>Activer</button>
-        <span id="fiche-alertes-etat" class="etat-actif" hidden>Activé</span>
-      </div>
-      <p id="fiche-alertes-ios" class="sous-titre" hidden>Sur iPhone : ajoutez d'abord l'appli à l'écran d'accueil (Partager, puis « Sur l'écran d'accueil »).</p>
-      <label for="seuil-prix">ou dès qu'il passe sous</label>
-      <span class="seuil-champ"><input id="seuil-prix" type="number" inputmode="numeric" min="1" step="1" placeholder="prix"> F</span>
-      <p id="seuil-note" class="sous-titre"></p>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+      <strong id="fiche-alertes-texte">Me prévenir si le prix baisse</strong>
+      <button id="fiche-alertes" class="bouton petit" hidden>Activer</button>
+      <span id="fiche-alertes-etat" class="etat-actif" hidden>Activé ✓</span>
     </div>
     <div class="actions">
       <button id="fiche-panier" class="bouton large"></button>
