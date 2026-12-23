@@ -56,13 +56,20 @@ export function nomFichier(s) {
 
 const enBase = { kg: ["kg", 1], g: ["kg", 1000], gr: ["kg", 1000], grs: ["kg", 1000], l: ["L", 1], lt: ["L", 1], litre: ["L", 1], litres: ["L", 1], cl: ["L", 100], ml: ["L", 1000] };
 const nombre = (s) => Number(String(s).replace(",", "."));
+// Fin d'unité : pas suivie d'une lettre (« 6 légumes » n'est pas « 6 L »).
+const FIN = String.raw`(?![\p{L}\d])`;
+const UNITE = String.raw`(kg|grs?|g|litres?|lt|l|cl|ml)`;
+const NB = String.raw`(\d+(?:[.,]\d+)?)`;
+const LOT1 = new RegExp(String.raw`(\d+)\s*[x*×]\s*${NB}\s*${UNITE}${FIN}`, "iu");
+const LOT2 = new RegExp(String.raw`${NB}\s*${UNITE}\s*[x*×]\s*(\d+)${FIN}`, "iu");
+const SEUL = new RegExp(String.raw`${NB}\s*${UNITE}${FIN}`, "iu");
 export function mesure(p) {
   const nom = String(p.n || "");
-  let m = nom.match(/(\d+)\s*x\s*(\d+(?:[.,]\d+)?)\s*(kg|grs?|g|lt|l|cl|ml)\b/i);
-  if (m && enBase[m[3].toLowerCase()]) { const [u, d] = enBase[m[3].toLowerCase()]; return { unite: u, qte: (nombre(m[1]) * nombre(m[2])) / d }; }
-  m = nom.match(/(\d+(?:[.,]\d+)?)\s*(kg|grs?|g|lt|l|cl|ml)\s*x\s*(\d+)\b/i);
-  if (m && enBase[m[2].toLowerCase()]) { const [u, d] = enBase[m[2].toLowerCase()]; return { unite: u, qte: (nombre(m[1]) * nombre(m[3])) / d }; }
-  m = nom.match(/(\d+(?:[.,]\d+)?)\s*(kg|grs?|g|litres?|lt|l|cl|ml)\b/i);
+  let m = nom.match(LOT1);
+  if (m && enBase[m[3].toLowerCase()]) { const [u, d] = enBase[m[3].toLowerCase()]; return { unite: u, qte: (nombre(m[1]) * nombre(m[2])) / d, lot: nombre(m[1]) }; }
+  m = nom.match(LOT2);
+  if (m && enBase[m[2].toLowerCase()]) { const [u, d] = enBase[m[2].toLowerCase()]; return { unite: u, qte: (nombre(m[1]) * nombre(m[3])) / d, lot: nombre(m[3]) }; }
+  m = nom.match(SEUL);
   if (m && enBase[m[2].toLowerCase()]) { const [u, d] = enBase[m[2].toLowerCase()]; const q = nombre(m[1]) / d; if (q > 0) return { unite: u, qte: q }; }
   const u = String(p.u || "").toLowerCase();
   const q = Number(p.q);
@@ -70,11 +77,15 @@ export function mesure(p) {
   return null;
 }
 
+// Prix au kilo ou au litre, seulement quand il est vraisemblable :
+// un nom mal écrit (« 0.25 cl », « 33 3 g ») ou un lot vendu à la pièce
+// donnerait un chiffre faux, et une IA le répéterait. Dans le doute, rien.
 export function prixUnite(p) {
   const m = mesure(p);
   if (!m || !(m.qte > 0) || Math.abs(m.qte - 1) < 1e-9) return "";
+  if (m.lot && p.p / m.lot < 50) return "";
   const v = p.p / m.qte;
-  if (!(v >= 1) || v > 10_000_000) return "";
+  if (!(v >= 100) || v > 200_000) return "";
   return `${fcfa(v)} le ${m.unite}`;
 }
 

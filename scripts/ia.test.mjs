@@ -1,4 +1,4 @@
-// node --test scripts/
+// node --test scripts/ia.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -80,4 +80,11 @@ test("écriture : le dossier ia est refait à neuf", () => {
   assert.ok(!fs.existsSync(path.join(d, "ia/rayons/ancien.md")));
   assert.ok(fs.existsSync(path.join(d, "llms.txt")) && fs.existsSync(path.join(d, "ia/index.html")));
   fs.rmSync(d, { recursive: true, force: true });
+});
+
+test("prix au kilo : rien quand le chiffre serait faux", () => {
+  assert.equal(prixUnite({ n: "Ravioli aux 6 légumes 800 g", p: 2625 }), "3 281 F le kg");
+  assert.equal(prixUnite({ n: "Huile Olive Extra 0.25 cl", p: 1990 }), "");
+  assert.equal(prixUnite({ n: "Chips 24 x 30 g", p: 100 }), "");
+  assert.equal(prixUnite({ n: "Bouillon 10 g*20", p: 1590 }), "7 950 F le kg");
 });
