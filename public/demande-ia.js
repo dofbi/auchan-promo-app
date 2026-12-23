@@ -3,7 +3,9 @@
 // Utilisé par l'appli (volet) et par la page /ia/. Rien n'est envoyé par Bon plan : c'est l'IA qui lit /ia/.
 (function () {
   "use strict";
-  const SITE = "https://bonplan-auchan.netlify.app";
+  // Sur un brouillon (adresse « xxx--bonplan-auchan.netlify.app »), l'IA lit les pages du brouillon.
+  const PROD = "https://bonplan-auchan.netlify.app";
+  const SITE = /^https:\/\/([a-z0-9-]+--)?bonplan-auchan\.netlify\.app$/.test(location.origin) ? location.origin : PROD;
   const QUESTIONS = [
     { id: "fete", titre: "Menu de fête pour 7 personnes", texte: "Propose-moi un menu de fête pour 7 personnes (entrée, plat, dessert et boissons), avec la liste des courses." },
     { id: "gouter", titre: "Goûter pas cher pour les enfants", texte: "Propose-moi 5 idées de goûters pas chers pour les enfants, avec ce qu'il faut acheter." },

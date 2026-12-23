@@ -7,7 +7,9 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export const SITE = "https://bonplan-auchan.netlify.app";
+// Adresse écrite dans les pages. Pour un brouillon, SITE_IA donne l'adresse du brouillon (ex. https://brouillon--bonplan-auchan.netlify.app).
+const PROD = "https://bonplan-auchan.netlify.app";
+export const SITE = /^https:\/\/([a-z0-9-]+--)?bonplan-auchan\.netlify\.app$/.test(process.env.SITE_IA || "") ? process.env.SITE_IA : PROD;
 const MAX_PAR_PAGE = 300; // au-delà, un rayon est coupé en une page par sous-rayon (pages courtes à lire pour une IA)
 
 // ---- Textes (mêmes règles que nomLisible dans public/app.js) ----
