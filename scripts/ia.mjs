@@ -32,6 +32,8 @@ function propre(s) {
   return String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/[<>`|]/g, " ").replace(/\s+/g, " ").trim();
 }
 
+export const nbProduits = (n) => `${n} produit${n > 1 ? "s" : ""}`;
+
 export function fcfa(n) {
   return `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} F`;
 }
@@ -171,7 +173,7 @@ export function construire(cat) {
         const url = `${SITE}/ia/rayons/${fs2}.md`;
         fichiers.set(`ia/rayons/${fs2}.md`, entete(`${r} : ${s}`, c, ps.length) + `\n${ps.map(ligne).join("\n")}\n`);
         entree.sous.push({ nom: s, n: ps.length, url });
-        t += `- ${s} (${ps.length} produits) : ${url}\n`;
+        t += `- ${s} (${nbProduits(ps.length)}) : ${url}\n`;
       }
       fichiers.set(`ia/rayons/${f}.md`, t);
     }
@@ -240,7 +242,7 @@ function llms(c, sommaire, nbPromos) {
   let t = `# Bon plan Auchan.sn\n\n> Les prix Auchan Sénégal de la semaine, relevés le ${dateLongue(c.date)} sur auchan.sn : ${c.produits.length} produits, dont ${nbPromos} en promo. Prix en francs CFA (F), mis à jour chaque samedi.\n\n`;
   t += `Pour répondre à une demande (menu, goûter, recette, liste de courses), ouvre seulement les rayons utiles, garde le nom exact des produits et leur prix, et donne le total. N'invente aucun prix. Les prix peuvent changer en magasin.\n\n`;
   t += `## Pages\n\n- [Sommaire](${SITE}/ia/) : comment utiliser ces pages et la liste des rayons\n- [Promos de la semaine](${SITE}/ia/promos.md)\n- [Paniers de courses](${SITE}/ia/paniers.md) : panier de base et paniers du mois pour une famille\n\n## Rayons\n\n`;
-  for (const r of sommaire) t += `- [${r.rayon}](${r.url}) : ${r.n} produits\n`;
+  for (const r of sommaire) t += `- [${r.rayon}](${r.url}) : ${nbProduits(r.n)}\n`;
   t += `\n## Optional\n\n- [Tous les produits en CSV](${SITE}/ia/prix.csv) : nom, prix, prix normal, fin de promo, prix au kg ou au litre, rayon, lien auchan.sn\n- [L'appli Bon plan Auchan.sn](${SITE}/)\n`;
   return t;
 }
@@ -248,7 +250,7 @@ function llms(c, sommaire, nbPromos) {
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function page(c, sommaire, nbPromos) {
-  const rayons = sommaire.map((r) => `<li><a href="${esc(r.url)}">${esc(r.rayon)}</a> : ${r.n} produits${r.promos ? `, ${r.promos} en promo` : ""}</li>`).join("\n        ");
+  const rayons = sommaire.map((r) => `<li><a href="${esc(r.url)}">${esc(r.rayon)}</a> : ${nbProduits(r.n)}${r.promos ? `, ${r.promos} en promo` : ""}</li>`).join("\n        ");
   return `<!doctype html>
 <html lang="fr">
 <head>
