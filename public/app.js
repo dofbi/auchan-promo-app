@@ -11,6 +11,8 @@ const CLE_CHOIX = "choix-panier"; // mien, petite ou grande
 const CLE_SEUILS = "seuils"; // prix sous lequel prévenir, par produit
 const CLE_OFFRE = "offre-alertes"; // réponse à la proposition d'alertes
 const CLE_ENVOYE = "alertes-envoye"; // ce qui a été envoyé au serveur, pour ne pas le renvoyer
+const CLE_RAPPEL = "rappel-installation"; // dernière fois qu'on a proposé d'installer l'appli
+const SITE = "https://bonplan-auchan.netlify.app";
 const IMAGES = "https://s3.auchan.sn/";
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +26,7 @@ const etat = {
   choixPanier: "mien",
   vue: "promos",
   promos: { rayon: -1, n: PAR_PAGE },
-  chercher: { rayon: -1, n: PAR_PAGE, texte: "", tranche: 0 },
+  chercher: { rayon: -1, n: PAR_PAGE, texte: "", tranche: 0, promo: false },
   altOuvertes: new Set(),
   ficheOuverte: null,
   exemple: false,
@@ -52,6 +54,18 @@ function dateCourte(iso) {
 
 function sansAccents(s) {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+// Auchan écrit beaucoup de noms en majuscules : on les remet en minuscules, avec des unités lisibles.
+const UNITES = { kg: "kg", g: "g", gr: "g", grs: "g", mg: "mg", ml: "ml", cl: "cl", dl: "dl", l: "L", lt: "L", ltr: "L", litre: "L", litres: "L" };
+function nomLisible(n) {
+  const lettres = n.match(/\p{L}/gu) || [];
+  const maj = lettres.filter((c) => c !== c.toLowerCase()).length;
+  if (lettres.length < 3 || maj / lettres.length < 0.6) return n;
+  let s = n.toLowerCase().replace(/\s+/g, " ").trim();
+  s = s.replace(/(\d)\s*x\s*(\d)/g, "$1 x $2");
+  s = s.replace(/(\d)\s*(kg|grs|gr|g|mg|ml|cl|dl|litres|litre|ltr|lt|l)(?![\p{L}])/gu, (m, d, u) => `${d} ${UNITES[u]}`);
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function slugValide(s) {
@@ -354,40 +368,69 @@ function ligneProduit(p, options = {}) {
     q.append(tot);
     li.append(q);
   }
-  if (options.quantite) {
-    const q = document.createElement("div");
-    q.className = "quantite";
-    const tot = document.createElement("span");
-    tot.className = "ligne-total";
-    tot.textContent = options.quantite > 1 ? `${options.quantite} × ${fcfa(p.p)} = ${fcfa(options.quantite * p.p)}` : "";
-    const out = document.createElement("output");
-    out.textContent = String(options.quantite);
-    q.append(
-      tot,
-      bouton("−", `Un ${p.n} de moins`, () => { changerPanier(p.s, -1); dessiner(); }),
-      out,
-      bouton("+", `Un ${p.n} de plus`, () => { changerPanier(p.s, 1); dessiner(); }),
-    );
-    li.append(q);
-    const alts = alternatives(p);
-    if (alts.length) {
-      const ouvert = etat.altOuvertes.has(p.s);
-      const voir = document.createElement("button");
-      voir.className = "voir-alt";
-      voir.textContent = ouvert ? "Masquer les produits moins chers" : `${alts.length === 1 ? "1 produit" : `${alts.length} produits`} du même type moins cher${alts.length > 1 ? "s" : ""}`;
-      voir.setAttribute("aria-expanded", String(ouvert));
-      voir.addEventListener("click", () => {
-        if (ouvert) etat.altOuvertes.delete(p.s); else etat.altOuvertes.add(p.s);
-        dessiner();
-      });
-      li.append(voir);
-      if (ouvert) {
-        const ul = document.createElement("ul");
-        ul.className = "alt-liste";
-        ul.append(...alts.map((a) => ligneAlternative(a, p, () => { remplacerDansPanier(p.s, a.s); dessiner(); })));
-        li.append(ul);
-      }
-    }
+  return li;
+}
+
+// Une ligne du panier : nom, prix à l'unité et produits moins chers, quantité, prix.
+function lignePanier(p, q) {
+  const li = document.createElement("li");
+  li.className = "produit ligne-panier";
+  const img = document.createElement("img");
+  img.className = "vignette";
+  img.alt = "";
+  img.loading = "lazy";
+  if (!poserImage(img, p, 88)) img.classList.add("sans");
+  const info = document.createElement("div");
+  info.className = "info";
+  const ouvrir = document.createElement("button");
+  ouvrir.className = "ouvrir";
+  const nom = document.createElement("span");
+  nom.className = "nom";
+  nom.textContent = p.n;
+  ouvrir.append(nom);
+  ouvrir.addEventListener("click", () => ouvrirFiche(p.s));
+  const sous = document.createElement("div");
+  sous.className = "sous";
+  const unite = document.createElement("span");
+  unite.className = "unite";
+  unite.textContent = q > 1 ? `${fcfa(p.p)} l'unité` : (prixUnitaire(p) || "");
+  const bs = document.createElement("span");
+  bs.className = "badges";
+  badges(bs, p, true);
+  sous.append(unite, bs);
+  const alts = alternatives(p);
+  const ouvert = etat.altOuvertes.has(p.s);
+  if (alts.length) {
+    const voir = document.createElement("button");
+    voir.className = "voir-alt";
+    voir.textContent = ouvert ? "Masquer" : `${alts.length} moins cher${alts.length > 1 ? "s" : ""}`;
+    voir.setAttribute("aria-expanded", String(ouvert));
+    voir.setAttribute("aria-label", ouvert ? "Masquer les produits moins chers" : `${alts.length} produit${alts.length > 1 ? "s" : ""} du même type moins cher${alts.length > 1 ? "s" : ""}`);
+    voir.addEventListener("click", () => {
+      if (ouvert) etat.altOuvertes.delete(p.s); else etat.altOuvertes.add(p.s);
+      dessiner();
+    });
+    sous.append(voir);
+  }
+  info.append(ouvrir, sous);
+  const pas = document.createElement("div");
+  pas.className = "pas";
+  const out = document.createElement("output");
+  out.textContent = String(q);
+  pas.append(
+    bouton("−", `Un ${p.n} de moins`, () => { changerPanier(p.s, -1); dessiner(); }),
+    out,
+    bouton("+", `Un ${p.n} de plus`, () => { changerPanier(p.s, 1); dessiner(); }),
+  );
+  const prix = document.createElement("span");
+  prix.className = "actuel";
+  prix.textContent = fcfa(q * p.p);
+  li.append(img, info, pas, prix);
+  if (ouvert && alts.length) {
+    const ul = document.createElement("ul");
+    ul.className = "alt-liste";
+    ul.append(...alts.map((a) => ligneAlternative(a, p, () => { remplacerDansPanier(p.s, a.s); dessiner(); })));
+    li.append(ul);
   }
   return li;
 }
@@ -418,9 +461,9 @@ function remplir(liste, produits, n, plus, options) {
 function vuePromos() {
   const promos = etat.cat.produits.filter((p) => p.pn > p.p).sort((a, b) => remise(b) - remise(a) || a.n.localeCompare(b.n, "fr"));
   const st = etat.promos;
-  $("resume-promos").textContent = promos.length
-    ? `${promos.length} produits en promo sur ${etat.cat.produits.length}, les plus grosses remises d'abord.`
-    : "Aucune promo dans ce relevé.";
+  $("vers-chercher-texte").textContent = `Chercher parmi ${etat.cat.produits.length.toLocaleString("fr-FR")} produits`;
+  $("resume-promos").textContent = promos.length ? `${promos.length} promo${promos.length > 1 ? "s" : ""} cette semaine` : "Aucune promo dans ce relevé";
+  $("ordre-promos").textContent = promos.length > 1 ? "les plus fortes d'abord" : "";
   puces($("puces-promos"), promos, st.rayon, (r) => { st.rayon = r; st.n = PAR_PAGE; dessiner(); });
   const vus = st.rayon < 0 ? promos : promos.filter((p) => p.r === st.rayon);
   remplir($("liste-promos"), vus, st.n, $("plus-promos"));
@@ -481,10 +524,10 @@ function vuePanier() {
     total += q * p.p;
     if (p.v) ecart += q * p.v;
     vus.push(p);
-    lignes.push(ligneProduit(p, { quantite: q, alerte: true }));
+    lignes.push(lignePanier(p, q));
   }
   $("titre-panier").textContent = "Mon panier";
-  $("total").textContent = fcfa(total);
+  barrePanier(total, `${lignes.length} produit${lignes.length > 1 ? "s" : ""} · prix du ${dateLisible(etat.cat.date)}`);
   const e = $("ecart");
   e.className = "sous-titre";
   const prec = etat.cat.precedent;
@@ -499,6 +542,42 @@ function vuePanier() {
   alertePrix(vus);
   $("liste-panier").replaceChildren(...lignes);
   $("panier-base").hidden = !etat.panier;
+}
+
+// Barre du total, en bas de l'écran, avec l'envoi de la liste.
+function barrePanier(total, detail) {
+  $("total").textContent = fcfa(total);
+  $("total-detail").textContent = detail;
+  $("barre-panier").dataset.vide = total > 0 ? "" : "1";
+}
+
+function texteListe() {
+  const f = familles().find((x) => x.id === etat.choixPanier);
+  const lignes = [];
+  let total = 0;
+  if (f) {
+    for (const l of lignesFamille(f)) {
+      if (!l.p) continue;
+      const [p, n] = l.promo ? [l.promo, l.pq] : [l.p, l.n];
+      total += n * p.p;
+      lignes.push(`- ${n} × ${p.n} : ${fcfa(n * p.p)}`);
+    }
+  } else {
+    for (const [s, q] of lignesPanier()) {
+      const p = etat.parSlug.get(s);
+      if (!p) continue;
+      total += q * p.p;
+      lignes.push(`- ${q} × ${p.n} : ${fcfa(q * p.p)}`);
+    }
+  }
+  return `Ma liste de courses Auchan${f ? ` (${f.nom})` : ""}\n${lignes.join("\n")}\nTotal : ${fcfa(total)} (prix du ${dateLisible(etat.cat.date)})\n\nFaite avec Bon plan Auchan.sn : ${SITE}`;
+}
+
+async function partager(texte) {
+  if (navigator.share) {
+    try { await navigator.share({ text: texte }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(texte)}`, "_blank", "noopener");
 }
 
 // Lignes d'un panier famille : le choix du mois, et le moins cher de la semaine.
@@ -562,7 +641,7 @@ function vueFamille(f) {
     items.push(li);
   }
   $("titre-panier").textContent = `${f.nom}${f.personnes ? ` · ${f.personnes}` : ""}`;
-  $("total").textContent = fcfa(total);
+  barrePanier(total, `pour un mois · prix du ${dateLisible(etat.cat.date)}`);
   const e = $("ecart");
   e.className = "sous-titre";
   e.textContent = `Pour un mois · produits choisis le ${dateLisible(f.choisi || etat.cat.date)}, prix du ${dateLisible(etat.cat.date)}`;
@@ -609,23 +688,26 @@ function vueChercher() {
   const mots = sansAccents(st.texte).split(/\s+/).filter(Boolean);
   let trouves = etat.cat.produits;
   if (mots.length) trouves = trouves.filter((p) => mots.every((m) => p._n.includes(m)));
+  if (st.promo) trouves = trouves.filter((p) => p.pn > p.p);
   if (st.tranche > 0) {
     const [, bas, haut] = TRANCHES[st.tranche];
     trouves = trouves.filter((p) => p.p > bas && p.p <= haut).sort((a, b) => a.p - b.p || a.n.localeCompare(b.n, "fr"));
   }
-  $("puces-prix").replaceChildren(...TRANCHES.map(([libelle], i) => {
-    const b = document.createElement("button");
-    b.className = "puce";
-    b.textContent = libelle;
-    b.setAttribute("aria-pressed", String(st.tranche === i));
-    b.addEventListener("click", () => { st.tranche = i; st.rayon = -1; st.n = PAR_PAGE; dessiner(); });
-    return b;
-  }));
-  puces($("puces-chercher"), trouves, st.rayon, (r) => { st.rayon = r; st.n = PAR_PAGE; dessiner(); });
+  const prix = $("choix-prix");
+  prix.replaceChildren(...TRANCHES.map(([libelle], i) => new Option(i ? `Prix : ${libelle}` : "Prix : tous", String(i))));
+  prix.value = String(st.tranche);
+  const compte = new Map();
+  trouves.forEach((p) => compte.set(p.r, (compte.get(p.r) || 0) + 1));
+  if (st.rayon >= 0 && !compte.has(st.rayon)) st.rayon = -1;
+  const rayons = [...compte.keys()].sort((a, b) => nomRayon({ r: a }).localeCompare(nomRayon({ r: b }), "fr"));
+  const ray = $("choix-rayon");
+  ray.replaceChildren(new Option("Rayon : tous", "-1"), ...rayons.map((r) => new Option(`${nomRayon({ r })} (${compte.get(r)})`, String(r))));
+  ray.value = String(st.rayon);
+  $("seulement-promos").setAttribute("aria-pressed", String(st.promo));
   const vus = st.rayon < 0 ? trouves : trouves.filter((p) => p.r === st.rayon);
-  $("resume-chercher").textContent = mots.length || st.rayon >= 0 || st.tranche > 0
-    ? `${vus.length} produit${vus.length > 1 ? "s" : ""}${st.tranche > 0 ? `, du moins cher au plus cher` : ""}`
-    : `${etat.cat.produits.length} produits suivis. Touchez un produit pour voir l'évolution de son prix.`;
+  $("resume-chercher").textContent = mots.length || st.rayon >= 0 || st.tranche > 0 || st.promo
+    ? `${vus.length} produit${vus.length > 1 ? "s" : ""}${st.tranche > 0 ? ", du moins cher au plus cher" : ""}`
+    : `${etat.cat.produits.length.toLocaleString("fr-FR")} produits suivis. Touchez un produit pour voir son prix et les produits moins chers.`;
   remplir($("liste-chercher"), vus, st.n, $("plus-chercher"));
 }
 
@@ -637,7 +719,11 @@ function dessiner() {
     else a.removeAttribute("aria-current");
   });
   ({ promos: vuePromos, favoris: vueFavoris, panier: vuePanier, chercher: vueChercher })[etat.vue]();
+  const barre = $("barre-panier");
+  barre.hidden = etat.vue !== "panier" || barre.dataset.vide === "1";
+  document.body.classList.toggle("avec-barre", !barre.hidden);
   if (etat.ficheOuverte) remplirFiche(etat.ficheOuverte);
+  rangerBas();
 }
 
 // ---- Fiche produit ----
@@ -651,31 +737,42 @@ function remplirFiche(slug) {
   const img = $("fiche-image");
   img.hidden = !poserImage(img, p, 200);
   $("fiche-prix").textContent = fcfa(p.p);
-  $("fiche-barre").textContent = p.pn > p.p ? fcfa(p.pn) : "";
+  $("fiche-barre").textContent = p.pn > p.p ? `au lieu de ${fcfa(p.pn)}` : "";
   badges($("fiche-badges"), p);
   const details = [];
   const pu = prixUnitaire(p);
   if (pu) details.push(pu);
-  if (p.pn > p.p && p.f) details.push(`Promo jusqu'au ${dateLisible(p.f)}`);
+  if (p.pn > p.p) details.push(`vous gagnez ${fcfa(p.pn - p.p)}`);
+  if (p.pn > p.p && p.f) details.push(`promo jusqu'au ${dateLisible(p.f)}`);
   $("fiche-details").textContent = details.join(" · ");
 
   const pts = serie(slug);
   const zone = $("fiche-courbe");
+  const comparer = $("fiche-comparer");
+  comparer.hidden = !(pts.length <= 1 && p.pn > p.p);
+  if (!comparer.hidden) {
+    $("comparer-normal").textContent = fcfa(p.pn);
+    $("comparer-jour").textContent = fcfa(p.p);
+    $("jauge-normal").style.width = "100%";
+    $("jauge-jour").style.width = `${Math.max(8, Math.round((100 * p.p) / p.pn))}%`;
+  }
   if (pts.length > 1) {
     zone.replaceChildren(courbe(pts));
     const prix = pts.map((x) => x[1]);
     $("fiche-legende").textContent = `${pts.length} relevés depuis le ${dateLisible(pts[0][0])} · plus bas ${fcfa(Math.min(...prix))} · plus haut ${fcfa(Math.max(...prix))}`;
   } else {
     zone.replaceChildren();
-    $("fiche-legende").textContent = "La courbe des prix apparaîtra après le prochain relevé du samedi.";
+    $("fiche-legende").textContent = "Un premier relevé pour l'instant. La courbe s'allonge chaque samedi.";
   }
   const alts = alternatives(p, 5);
   $("fiche-alternatives").hidden = alts.length === 0;
   $("fiche-alt-liste").replaceChildren(...alts.map((a) => ligneAlternative(a, p, null)));
-  $("fiche-suivre").textContent = etat.favoris.has(slug) ? "★ Suivi" : "☆ Suivre ce produit";
-  $("fiche-seuil").hidden = !etat.favoris.has(slug);
-  if (document.activeElement !== $("seuil-prix")) $("seuil-prix").value = etat.seuils[slug] || "";
-  $("seuil-note").textContent = noteSeuil(slug);
+  const fav = etat.favoris.has(slug);
+  const etoile = $("fiche-suivre");
+  etoile.textContent = fav ? "★" : "☆";
+  etoile.setAttribute("aria-pressed", String(fav));
+  etoile.setAttribute("aria-label", fav ? "Retirer des favoris" : "Ajouter aux favoris");
+  boiteAlerte(slug, fav);
   const q = Object.fromEntries(lignesPanier())[slug] || 0;
   $("fiche-panier").textContent = q ? `Dans le panier (${q}) · ajouter 1` : "Ajouter au panier";
   const lien = $("fiche-lien");
@@ -692,6 +789,7 @@ function ouvrirFiche(slug) {
   $("voile").hidden = false;
   document.body.style.overflow = "hidden";
   if (!dejaOuverte) history.pushState({ fiche: true }, "");
+  rangerBas();
   $("fermer").focus();
 }
 
@@ -701,7 +799,28 @@ function fermerFiche(depuisHistorique) {
   $("fiche").hidden = true;
   $("voile").hidden = true;
   document.body.style.overflow = "";
+  alertes.message = "";
+  rangerBas();
   if (!depuisHistorique && history.state && history.state.fiche) history.back();
+}
+
+// Boîte « Me prévenir si le prix baisse » de la fiche.
+function boiteAlerte(slug, fav) {
+  const iosSansIcone = alertes.ios && !surEcranAccueil();
+  const possible = pushPossible() && Notification.permission !== "denied";
+  const boite = $("fiche-seuil");
+  boite.hidden = !possible && !iosSansIcone && !(fav && alertes.actives);
+  if (boite.hidden) return;
+  const actif = fav && alertes.actives;
+  $("fiche-alertes-etat").hidden = !actif;
+  $("fiche-alertes").hidden = actif || !possible;
+  $("fiche-alertes").textContent = "Activer";
+  $("fiche-alertes-ios").hidden = !iosSansIcone;
+  const avecSeuil = fav && (alertes.actives || possible);
+  boite.querySelector("label").hidden = !avecSeuil;
+  boite.querySelector(".seuil-champ").hidden = !avecSeuil;
+  if (document.activeElement !== $("seuil-prix")) $("seuil-prix").value = etat.seuils[slug] || "";
+  $("seuil-note").textContent = alertes.message || noteSeuil(slug);
 }
 
 // ---- Alertes de prix (notifications) ----
@@ -792,6 +911,7 @@ const MESSAGES_ALERTES = {
 };
 
 function proposerAlertes() {
+  if (etat.ficheOuverte) return; // la fiche a sa propre boîte d'alerte
   const choix = lireStockage(CLE_OFFRE);
   if (alertes.actives || choix === "oui" || choix === "non" || choix === "ios") return;
   if (typeof choix === "string" && choix.startsWith("plus-tard:") && Date.now() - Number(choix.slice(10)) < 14 * 864e5) return;
@@ -805,6 +925,7 @@ function proposerAlertes() {
   $("offre-oui").dataset.ios = ios ? "1" : "";
   $("offre-non").hidden = ios;
   $("offre-alertes").hidden = false;
+  rangerBas();
 }
 
 function vueAlertes() {
@@ -830,7 +951,7 @@ function vueAlertes() {
 
 function noteSeuil(slug) {
   const v = etat.seuils[slug];
-  if (v) return alertes.actives ? `On vous prévient si le prix passe sous ${fcfa(v)}.` : "Activez les alertes dans l'onglet Favoris pour être prévenu.";
+  if (v) return alertes.actives ? `On vous prévient si le prix passe sous ${fcfa(v)}.` : "Touchez Activer pour être prévenu.";
   return alertes.actives ? "Sans prix fixé, on vous prévient à chaque baisse." : "";
 }
 
@@ -866,6 +987,7 @@ function preparer(cat) {
   cat.produits = cat.produits.filter((p) => p && slugValide(p.s) && typeof p.n === "string" && Number.isFinite(p.p) && p.p > 0);
   const nbSous = Array.isArray(cat.sous) ? cat.sous.length : 0;
   cat.produits.forEach((p) => {
+    p.n = nomLisible(p.n);
     p._n = sansAccents(p.n);
     p._mots = motsDe(p.n);
     if (!(Number.isInteger(p.sr) && p.sr >= 1 && p.sr <= nbSous)) delete p.sr;
@@ -896,6 +1018,7 @@ async function demarrer() {
   else if (!navigator.onLine) { bandeau.textContent = `Hors connexion : prix du ${dateLisible(cat.date)}.`; bandeau.hidden = false; }
   dessiner();
   document.body.classList.remove("charge");
+  setTimeout(montrerRappel, 1500); // laisser d'abord voir les promos
 
   // Ouverture depuis une notification : /?produit=…
   const produit = new URLSearchParams(location.search).get("produit");
@@ -935,15 +1058,26 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerFich
 $("fermer").addEventListener("click", () => fermerFiche(false));
 $("voile").addEventListener("click", () => fermerFiche(false));
 $("fiche-suivre").addEventListener("click", () => { basculerFavori(etat.ficheOuverte); dessiner(); });
+$("fiche-alertes").addEventListener("click", async () => {
+  const slug = etat.ficheOuverte;
+  if (!slug) return;
+  if (!etat.favoris.has(slug)) basculerFavori(slug);
+  if (!alertes.actives) {
+    const res = await activerAlertes();
+    alertes.message = res === "ok" ? `C'est fait : on vous prévient si le prix baisse. ${MESSAGES_ALERTES.ok}` : MESSAGES_ALERTES[res] || "";
+  } else synchroniserAlertes();
+  dessiner();
+});
 $("seuil-prix").addEventListener("change", changerSeuil);
 $("offre-oui").addEventListener("click", async () => {
   $("offre-alertes").hidden = true;
+  rangerBas();
   if ($("offre-oui").dataset.ios) { ecrireStockage(CLE_OFFRE, "ios"); return; }
   const res = await activerAlertes();
   alertes.message = MESSAGES_ALERTES[res] || "";
   dessiner();
 });
-$("offre-non").addEventListener("click", () => { $("offre-alertes").hidden = true; ecrireStockage(CLE_OFFRE, "plus-tard:" + Date.now()); });
+$("offre-non").addEventListener("click", () => { $("offre-alertes").hidden = true; ecrireStockage(CLE_OFFRE, "plus-tard:" + Date.now()); rangerBas(); });
 $("etat-alertes-bouton").addEventListener("click", async () => {
   if (alertes.actives) { await arreterAlertes(); alertes.message = "Alertes arrêtées."; }
   else alertes.message = MESSAGES_ALERTES[await activerAlertes()] || "";
@@ -960,20 +1094,90 @@ $("panier-base").addEventListener("click", () => {
 });
 $("copier-famille").addEventListener("click", copierFamille);
 let attente;
+$("choix-prix").addEventListener("change", (e) => { const st = etat.chercher; st.tranche = Number(e.target.value) || 0; st.n = PAR_PAGE; dessiner(); });
+$("choix-rayon").addEventListener("change", (e) => { const st = etat.chercher; st.rayon = Number(e.target.value); st.n = PAR_PAGE; dessiner(); });
+$("seulement-promos").addEventListener("click", () => { const st = etat.chercher; st.promo = !st.promo; st.n = PAR_PAGE; dessiner(); });
+$("vers-chercher").addEventListener("click", (e) => {
+  e.preventDefault();
+  location.hash = "#chercher";
+  etat.vue = "chercher";
+  dessiner();
+  $("recherche").focus(); // dans le geste, pour que le clavier s'ouvre aussi sur iPhone
+});
+$("envoyer-liste").addEventListener("click", () => partager(texteListe()));
+$("inviter").addEventListener("click", (e) => {
+  if (!navigator.share) return; // sinon le lien WhatsApp s'ouvre
+  e.preventDefault();
+  partager(`Je regarde les promos d'Auchan.sn ici : les prix de la semaine, le panier du mois et des produits moins chers. C'est gratuit et ça marche même sans connexion. ${SITE}`);
+});
 $("recherche").addEventListener("input", (e) => {
   clearTimeout(attente);
   attente = setTimeout(() => { etat.chercher.texte = e.target.value; etat.chercher.n = PAR_PAGE; dessiner(); }, 150);
 });
 
+// ---- Rappel d'installation ----
+// Une fois par semaine au plus, tant que l'appli n'est pas sur l'écran d'accueil.
+// Android : le bouton Installer ouvre la fenêtre du navigateur. iPhone : pas de bouton possible, on explique les deux gestes.
 let invitation = null;
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); invitation = e; $("installer").hidden = false; });
+const SEMAINE = 7 * 864e5;
+
+function rappelDu() {
+  const r = lireStockage(CLE_RAPPEL);
+  return r === "installee" ? Infinity : Number(r) || 0;
+}
+
+function peutRappeler() {
+  if (surEcranAccueil()) return false;
+  if (Date.now() - rappelDu() < SEMAINE) return false;
+  return !!invitation || alertes.ios;
+}
+
+function montrerRappel() {
+  if (!$("installer-bandeau").hidden || !peutRappeler()) return;
+  $("installer-texte").textContent = alertes.ios
+    ? "Installez l'appli : touchez Partager, puis « Sur l'écran d'accueil ». Elle marche même sans connexion."
+    : "Gardez l'appli sur l'écran d'accueil, même sans connexion.";
+  $("installer").hidden = alertes.ios;
+  $("installer-bandeau").hidden = false;
+  ecrireStockage(CLE_RAPPEL, Date.now()); // compté dès qu'on l'a montré : rien de plus avant une semaine
+  rangerBas();
+}
+
+function cacherRappel() {
+  $("installer-bandeau").hidden = true;
+  rangerBas();
+}
+
+// Une seule carte à la fois en bas de l'écran, et rien par-dessus la fiche ni la barre du panier.
+function rangerBas() {
+  const offre = $("offre-alertes");
+  const rappel = $("installer-bandeau");
+  const fiche = !!etat.ficheOuverte;
+  const barre = !$("barre-panier").hidden;
+  offre.classList.toggle("en-attente", fiche);
+  rappel.classList.toggle("en-attente", fiche || barre || !offre.hidden);
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  invitation = e;
+  if (etat.cat) montrerRappel();
+});
+window.addEventListener("appinstalled", () => {
+  invitation = null;
+  ecrireStockage(CLE_RAPPEL, "installee");
+  cacherRappel();
+});
 $("installer").addEventListener("click", async () => {
   if (!invitation) return;
-  invitation.prompt();
-  await invitation.userChoice;
+  const inv = invitation;
   invitation = null;
-  $("installer").hidden = true;
+  inv.prompt();
+  const { outcome } = await inv.userChoice.catch(() => ({}));
+  if (outcome === "accepted") ecrireStockage(CLE_RAPPEL, "installee");
+  cacherRappel();
 });
+$("installer-fermer").addEventListener("click", () => { ecrireStockage(CLE_RAPPEL, Date.now()); cacherRappel(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 demarrer();
