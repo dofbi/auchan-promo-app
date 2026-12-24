@@ -367,3 +367,7 @@ body.avec-barre { padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom) 
 .page-ia .pour-ia { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--ligne); font-size: .92rem; }
 .page-ia .pour-ia h2 { font-size: 1.05rem; }
 .page-ia .toast { bottom: calc(env(safe-area-inset-bottom) + 16px); }
+.ia-panier { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; padding: 10px 12px; min-height: 44px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--fond); font-size: .92rem; cursor: pointer; }
+.ia-panier[hidden] { display: none; }
+.ia-panier input { flex: 0 0 auto; width: 22px; height: 22px; margin: 0; accent-color: var(--vert); }
+.ia-panier:has(input:checked) { border-color: var(--vert); background: var(--vert-doux); }

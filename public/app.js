@@ -582,7 +582,8 @@ function barrePanier(total, detail) {
   $("barre-panier").dataset.vide = total > 0 ? "" : "1";
 }
 
-function texteListe() {
+// Lignes du panier choisi dans l'onglet Panier (le mien ou un panier famille), pour la liste et pour l'IA.
+function contenuPanier() {
   const f = familles().find((x) => x.id === etat.choixPanier);
   const lignes = [];
   let total = 0;
@@ -591,17 +592,31 @@ function texteListe() {
       if (!l.p) continue;
       const [p, n] = l.promo ? [l.promo, l.pq] : [l.p, l.n];
       total += n * p.p;
-      lignes.push(`- ${n} × ${p.n} : ${fcfa(n * p.p)}`);
+      lignes.push({ q: n, nom: p.n, prix: n * p.p });
     }
   } else {
     for (const [s, q] of lignesPanier()) {
       const p = etat.parSlug.get(s);
       if (!p) continue;
       total += q * p.p;
-      lignes.push(`- ${q} × ${p.n} : ${fcfa(q * p.p)}`);
+      lignes.push({ q, nom: p.n, prix: q * p.p });
     }
   }
-  return `Ma liste de courses Auchan${f ? ` (${f.nom})` : ""}\n${lignes.join("\n")}\nTotal : ${fcfa(total)} (prix du ${dateLisible(etat.cat.date)})\n\nFaite avec Bon plan Auchan.sn : ${SITE}`;
+  return { famille: f ? f.nom : "", lignes, total };
+}
+
+function texteListe() {
+  const c = contenuPanier();
+  const lignes = c.lignes.map((l) => `- ${l.q} × ${l.nom} : ${fcfa(l.prix)}`);
+  return `Ma liste de courses Auchan${c.famille ? ` (${c.famille})` : ""}\n${lignes.join("\n")}\nTotal : ${fcfa(c.total)} (prix du ${dateLisible(etat.cat.date)})\n\nFaite avec Bon plan Auchan.sn : ${SITE}`;
+}
+
+// Le panier tel que l'IA le reçoit quand la case « Joindre mon panier » est cochée.
+function panierPourIA() {
+  if (!etat.cat) return null;
+  const c = contenuPanier();
+  if (!c.lignes.length) return null;
+  return { titre: c.famille ? `le panier « ${c.famille} »` : "mon panier", lignes: c.lignes.map((l) => ({ ...l, prixTexte: fcfa(l.prix) })), total: fcfa(c.total), nb: c.lignes.length };
 }
 
 async function partager(texte) {
@@ -842,7 +857,7 @@ function fermerFiche(depuisHistorique) {
 // ---- Demande à ton IA (volet ; le bloc vient de demande-ia.js, partagé avec la page /ia/) ----
 function ouvrirIA() {
   if (!window.DemandeIA || etat.iaOuverte) return;
-  window.DemandeIA.monter($("ia-contenu"), toast);
+  window.DemandeIA.monter($("ia-contenu"), toast, { panier: panierPourIA });
   etat.iaOuverte = true;
   $("ia").hidden = false;
   $("voile").hidden = false;

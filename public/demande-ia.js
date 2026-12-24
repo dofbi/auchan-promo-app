@@ -12,11 +12,22 @@
     { id: "mois", titre: "Panier du mois à moins de 50 000 F", texte: "Fais-moi la liste des courses du mois pour une famille, pour moins de 50 000 F au total." },
   ];
 
-  function message(demande) {
+  const MAX_LIGNES_PANIER = 40; // garde le lien vers ChatGPT d'une taille raisonnable
+
+  // `panier` (facultatif) : { titre, lignes: [{ q, nom, prixTexte }], total, nb }, joint quand la case est cochée.
+  function message(demande, panier) {
     const d = String(demande || "").replace(/\s+/g, " ").trim().slice(0, 600) || QUESTIONS[0].texte;
-    return `Lis les prix Auchan Sénégal de cette semaine sur ${SITE}/ia/ et ouvre les pages des rayons dont tu as besoin.\n\n` +
-      `Ma demande : ${d}\n\n` +
-      `Pour chaque produit, donne son nom exact et son prix en F CFA, puis le total. Utilise seulement les prix de ces pages, sans en inventer.`;
+    let texte = `Lis les prix Auchan Sénégal de cette semaine sur ${SITE}/ia/ et ouvre les pages des rayons dont tu as besoin.\n\n` +
+      `Ma demande : ${d}\n\n`;
+    if (panier && panier.lignes && panier.lignes.length) {
+      const vues = panier.lignes.slice(0, MAX_LIGNES_PANIER);
+      const net = (t) => String(t).replace(/\s+/g, " ").trim().slice(0, 120);
+      texte += `Voici ${net(panier.titre)} dans Bon plan, aux prix de cette semaine. Tiens-en compte pour répondre :\n` +
+        vues.map((l) => `- ${Number(l.q) || 1} × ${net(l.nom)} : ${net(l.prixTexte)}`).join("\n") +
+        (panier.lignes.length > vues.length ? `\n- et ${panier.lignes.length - vues.length} autres produits` : "") +
+        `\nTotal : ${net(panier.total)}\n\n`;
+    }
+    return texte + `Pour chaque produit, donne son nom exact et son prix en F CFA, puis le total. Utilise seulement les prix de ces pages, sans en inventer.`;
   }
 
   function liens(msg) {
@@ -49,15 +60,24 @@
   };
 
   // Construit le bloc dans `conteneur`. `annoncer(texte)` affiche un message court (toast).
-  function monter(conteneur, annoncer) {
-    if (!conteneur || conteneur.dataset.monte) return;
+  // `options.panier()` (dans l'appli) donne le panier à joindre ; relu à chaque ouverture.
+  function monter(conteneur, annoncer, options = {}) {
+    if (!conteneur) return;
+    if (conteneur.dataset.monte) { if (conteneur.majIA) conteneur.majIA(); return; }
     conteneur.dataset.monte = "1";
+    const lirePanier = typeof options.panier === "function" ? options.panier : () => null;
+    let panier = null;
     const puces = el("div", { class: "puces ia-questions", role: "group", "aria-label": "Questions toutes faites" });
     const champ = el("textarea", { id: `${conteneur.id}-demande`, class: "ia-demande", rows: "3", maxlength: "600", placeholder: "Écris ta question ici", "aria-label": "Ta demande" });
     const etiquette = el("label", { class: "etiquette", for: champ.id }, "Ta demande");
     const gpt = el("a", { class: "bouton large ia-chatgpt", target: "_blank", rel: "noopener noreferrer" }, "Ouvrir ChatGPT");
     const perp = el("a", { class: "bouton-discret large ia-perplexity", target: "_blank", rel: "noopener noreferrer" }, "Ouvrir Perplexity");
     const copie = el("button", { type: "button", class: "bouton-discret large ia-copier" }, "Copier pour Claude, Meta AI ou autre");
+    const casePanier = el("input", { type: "checkbox", id: `${conteneur.id}-panier` });
+    const textePanier = el("span");
+    const blocPanier = el("label", { class: "ia-panier", for: casePanier.id });
+    blocPanier.append(casePanier, textePanier);
+    blocPanier.hidden = true;
     const actions = el("div", { class: "ia-actions" });
     actions.append(gpt, perp, copie);
 
@@ -75,8 +95,9 @@
       boutons.push(b);
       puces.append(b);
     }
+    const messageActuel = () => message(champ.value, casePanier.checked && panier ? panier : null);
     function majLiens() {
-      const l = liens(message(champ.value));
+      const l = liens(messageActuel());
       gpt.href = l.chatgpt;
       perp.href = l.perplexity;
     }
@@ -86,11 +107,21 @@
       majLiens();
     });
     copie.addEventListener("click", async () => {
-      const ok = await copier(message(champ.value));
+      const ok = await copier(messageActuel());
       if (annoncer) annoncer(ok ? "Message copié. Ouvre Claude, Meta AI ou ton IA, puis colle-le." : "La copie n'a pas marché. Appuie longtemps sur ta demande pour la copier.");
     });
-    conteneur.append(puces, etiquette, champ, actions);
+    casePanier.addEventListener("change", majLiens);
+    // Relit le panier : il a pu changer depuis la dernière ouverture.
+    conteneur.majIA = () => {
+      panier = lirePanier();
+      blocPanier.hidden = !panier;
+      if (!panier) casePanier.checked = false;
+      else textePanier.textContent = `Joindre ${panier.titre} (${panier.nb} produit${panier.nb > 1 ? "s" : ""}, ${panier.total})`;
+      majLiens();
+    };
+    conteneur.append(puces, etiquette, champ, blocPanier, actions);
     choisir(QUESTIONS[0].id);
+    conteneur.majIA();
   }
 
   window.DemandeIA = { SITE, QUESTIONS, message, liens, copier, monter };
