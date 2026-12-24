@@ -117,7 +117,7 @@ body.charge main { min-height: 100vh; }
 
 .onglets {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--carte); border-top: 1px solid var(--ligne);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -126,6 +126,19 @@ body.charge main { min-height: 100vh; }
   color: var(--doux); text-decoration: none; font-size: .75rem;
 }
 .onglets .ico { line-height: 0; }
+/* Bouton IA au milieu : rond vert, un peu sorti du menu, pour qu'on le voie. */
+.onglet-ia {
+  height: var(--nav); display: grid; place-content: center; justify-items: center; gap: 2px;
+  background: none; border: 0; padding: 0; font: inherit; font-size: .75rem; font-weight: 700;
+  color: var(--vert); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.onglet-ia .ico {
+  width: 46px; height: 46px; margin-top: -18px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--vert); color: #fff;
+  box-shadow: 0 4px 12px rgba(0,0,0,.18); border: 3px solid var(--carte);
+}
+.onglet-ia:active .ico { transform: scale(.94); }
+.onglet-ia:focus-visible { outline: 2px solid var(--vert); outline-offset: -4px; border-radius: 12px; }
 .onglets .ico svg { display: block; }
 .onglets a[aria-current="page"] .ico svg { stroke-width: 2.3; }
 .onglets a[aria-current="page"] { color: var(--vert); font-weight: 700; }
